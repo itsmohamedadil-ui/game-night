@@ -329,7 +329,7 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   .verdict.is-fresh.is-escaped .verdict__title { animation: rise .5s .1s var(--ease) both, shake .45s .6s 3; }
   .verdict.is-fresh.is-escaped .card { animation: stamp .7s var(--ease) both, throb .6s .7s 4 ease-in-out; }
   .verdict.is-fresh.is-caught .card { animation: stamp .7s var(--ease) both, lights .7s .7s 4 steps(1); }
-  .tape span { animation: crawl 9s linear infinite; }
+  .verdict.is-fresh .tape span { animation: crawl 9s linear 1 forwards; }
 }
 @keyframes stamp { from { transform: scale(1.6) rotate(-14deg); opacity: 0; filter: blur(6px); } }
 @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
@@ -356,8 +356,8 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
   box-shadow: 0 8px 24px -10px rgb(0 0 0 / .8);
 }
 .tape span { flex: none; padding-right: .5em; }
-.is-escaped .tape { background: #c81e2e; box-shadow: inset 0 3px 0 #ff5a5f, inset 0 -3px 0 #7a0d16, 0 0 40px -6px rgb(200 30 46 / .8); }
-.is-caught .tape { background: #1d4fd8; box-shadow: inset 0 3px 0 #6aa2ff, inset 0 -3px 0 #0d2a7a, 0 0 40px -6px rgb(29 79 216 / .8); }
+.is-escaped .tape { background: #c81e2e; border-block: 3px solid; border-color: #ff5a5f #7a0d16 #7a0d16; }
+.is-caught .tape { background: #1d4fd8; border-block: 3px solid; border-color: #6aa2ff #0d2a7a #0d2a7a; }
 html, body { overflow-x: clip; }
 .verdict.is-escaped { position: relative; }
 .verdict.is-escaped::before {
