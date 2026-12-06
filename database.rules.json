@@ -48,8 +48,24 @@
           ".read": "auth != null",
           ".write": "auth != null && newData.parent().child('meta/hostUid').val() === auth.uid",
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $code + '/meta/status').val() === 'writing'",
+            ".write": "auth != null && auth.uid === $uid && (root.child('rooms/' + $code + '/meta/status').val() === 'writing' || root.child('rooms/' + $code + '/meta/status').val() === 'night')",
             ".validate": "newData.isBoolean()"
+          }
+        },
+        "night": {
+          ".read": "auth != null && root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
+          ".write": "auth != null && newData.parent().child('meta/hostUid').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $code + '/meta/status').val() === 'night' && !root.child('rooms/' + $code + '/public/out/' + $uid).exists() && root.child('rooms/' + $code + '/secret/' + $uid).exists()",
+            ".validate": "newData.isString() && newData.val().length <= 64"
+          }
+        },
+        "votes": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.parent().child('meta/hostUid').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $code + '/meta/status').val() === 'day' && !root.child('rooms/' + $code + '/public/out/' + $uid).exists() && root.child('rooms/' + $code + '/secret/' + $uid).exists()",
+            ".validate": "newData.isString() && newData.val().length <= 64"
           }
         },
         "vetoes": {

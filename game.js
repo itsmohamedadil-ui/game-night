@@ -221,7 +221,82 @@ export function seeded(str) {
   };
 }
 
+// ---------- Night Village ----------
+export const VILLAGE_ROLES = {
+  wolf:      { name: 'Wolf',      side: 'wolves',  task: 'Pick someone to knock out tonight.' },
+  doctor:    { name: 'Doctor',    side: 'village', task: 'Pick someone to protect tonight. You can pick yourself.' },
+  detective: { name: 'Detective', side: 'village', task: 'Pick someone to secretly check.' },
+  villager:  { name: 'Villager',  side: 'village', task: 'Pick who you suspect. It’s just for cover.' },
+};
+export const VILLAGE_MIN = 5;
+export const VILLAGE_WIN = 500;   // each player on the winning side
+export const VILLAGE_ALIVE = 200; // extra for winners still standing
+
+export function villageRoles(n) {
+  const roles = ['wolf', 'doctor', 'detective'];
+  if (n >= 8) roles.push('wolf');
+  while (roles.length < n) roles.push('villager');
+  return roles;
+}
+
+export function dealVillage(uids, rand = Math.random) {
+  if (uids.length < VILLAGE_MIN) throw new Error(`Need at least ${VILLAGE_MIN} players`);
+  const roles = villageRoles(uids.length);
+  for (let i = roles.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [roles[i], roles[j]] = [roles[j], roles[i]];
+  }
+  return Object.fromEntries(uids.map((u, i) => [u, roles[i]]));
+}
+
+// Most-picked target; a tie is broken at random. Returns null if nobody was picked.
+function topPick(targets, rand) {
+  const counts = {};
+  for (const t of targets) counts[t] = (counts[t] || 0) + 1;
+  const max = Math.max(0, ...Object.values(counts));
+  const top = Object.keys(counts).filter(t => counts[t] === max);
+  return top.length ? top[Math.floor(rand() * top.length)] : null;
+}
+
+// roles: {uid: role}, out: {uid: 'night'|'vote'}, picks: {uid: targetUid}
+export function resolveNight({ roles, out = {}, picks = {} }, rand = Math.random) {
+  const live = u => u in roles && !out[u];
+  const players = Object.keys(roles).filter(live);
+  const wolfTargets = players.filter(u => roles[u] === 'wolf').map(u => picks[u]).filter(t => live(t) && roles[t] !== 'wolf');
+  const target = topPick(wolfTargets, rand);
+  const doc = players.find(u => roles[u] === 'doctor');
+  const saved = !!target && !!doc && picks[doc] === target;
+  const det = players.find(u => roles[u] === 'detective');
+  const checked = det && picks[det];
+  const check = checked && live(checked) && checked !== det ? { by: det, target: checked, isWolf: roles[checked] === 'wolf' } : null;
+  return { victim: saved ? null : target, target, saved, check };
+}
+
+// votes: {voterUid: targetUid}. Only live voters and live targets count. A tie means nobody goes.
+export function resolveVote(votes, roles, out = {}) {
+  const live = u => u in roles && !out[u];
+  const counts = {};
+  for (const [v, t] of Object.entries(votes || {})) if (live(v) && live(t)) counts[t] = (counts[t] || 0) + 1;
+  const max = Math.max(0, ...Object.values(counts));
+  const top = Object.keys(counts).filter(t => counts[t] === max);
+  return { out: top.length === 1 ? top[0] : null, counts };
+}
+
+export function villageWinner(roles, out = {}) {
+  const live = Object.keys(roles).filter(u => !out[u]);
+  const wolves = live.filter(u => roles[u] === 'wolf').length;
+  if (!wolves) return 'village';
+  if (wolves >= live.length - wolves) return 'wolves';
+  return null;
+}
+
+export function villagePoints(roles, out, winner) {
+  return Object.fromEntries(Object.keys(roles).map(u => [u,
+    VILLAGE_ROLES[roles[u]].side === winner ? VILLAGE_WIN + (out[u] ? 0 : VILLAGE_ALIVE) : 0]));
+}
+
 export const games = {
   policeThief: { name: 'Police & Thief', minPlayers: MIN_PLAYERS, deal, resolve },
+  village: { name: 'Night Village', minPlayers: VILLAGE_MIN, deal: dealVillage, resolveNight, resolveVote, winner: villageWinner, points: villagePoints },
   npat: { name: 'Name Place Animal Thing', minPlayers: 2, categories: NPAT_CATEGORIES, seconds: NPAT_SECONDS, pickLetter, score: scoreNpat },
 };

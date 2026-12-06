@@ -1,6 +1,6 @@
 // Run: node test.mjs
 import assert from 'node:assert/strict';
-import { deal, resolve, rolesFor, pickLetter, scoreNpat, roast, seeded, roastCount } from './game.js';
+import { deal, resolve, rolesFor, pickLetter, scoreNpat, roast, seeded, roastCount, villageRoles, dealVillage, resolveNight, resolveVote, villageWinner, villagePoints } from './game.js';
 
 const count = (arr, r) => arr.filter(x => x === r).length;
 
@@ -77,5 +77,37 @@ assert.ok(roastCount() >= 1000, 'at least 1000 roasts');
 const usedJabs = new Set(), lines = [1, 2, 3, 4].map(i => roast({ name: 'P' + i, score: 100, rank: 3, players: 6 }, () => 0.5, usedJabs).text);
 assert.equal(new Set(lines).size, 4); // same random draw, still no repeated jab on one screen
 assert.ok(!lines.some(l => l.includes('{')));
+
+// ---------- Night Village ----------
+for (const [n, w] of [[5, 1], [7, 1], [8, 2], [10, 2]]) {
+  const r = villageRoles(n);
+  assert.equal(r.length, n); assert.equal(count(r, 'wolf'), w);
+  assert.equal(count(r, 'doctor'), 1); assert.equal(count(r, 'detective'), 1);
+}
+assert.throws(() => dealVillage(['a', 'b', 'c', 'd']));
+assert.equal(Object.keys(dealVillage(['a', 'b', 'c', 'd', 'e'])).length, 5);
+
+const vr = { w: 'wolf', d: 'doctor', k: 'detective', a: 'villager', b: 'villager' };
+let nr = resolveNight({ roles: vr, picks: { w: 'a', d: 'b', k: 'w', a: 'b', b: 'w' } });
+assert.deepEqual([nr.victim, nr.saved], ['a', false]);
+assert.deepEqual(nr.check, { by: 'k', target: 'w', isWolf: true });
+nr = resolveNight({ roles: vr, picks: { w: 'a', d: 'a', k: 'b' } });
+assert.deepEqual([nr.victim, nr.saved, nr.check.isWolf], [null, true, false]); // doctor saved a
+assert.equal(resolveNight({ roles: vr, picks: { w: 'w' } }).victim, null);   // wolf can't pick a wolf or itself
+assert.equal(resolveNight({ roles: vr, out: { a: 'vote' }, picks: { w: 'a' } }).victim, null); // already out
+const two = { w1: 'wolf', w2: 'wolf', d: 'doctor', k: 'detective', a: 'villager', b: 'villager', c: 'villager', e: 'villager' };
+assert.equal(resolveNight({ roles: two, picks: { w1: 'a', w2: 'b' } }, () => 0).victim, 'a');     // disagreement: random pick
+assert.equal(resolveNight({ roles: two, picks: { w1: 'a', w2: 'b' } }, () => 0.99).victim, 'b');
+assert.equal(resolveNight({ roles: two, out: { d: 'night' }, picks: { w1: 'a', d: 'a' } }).saved, false); // out doctor can't save
+
+assert.equal(resolveVote({ w: 'a', d: 'w', k: 'w', a: 'w', b: 'a' }, vr).out, 'w');
+assert.equal(resolveVote({ w: 'a', d: 'w', k: 'b', a: 'w', b: 'a' }, vr).out, null);  // tie
+assert.equal(resolveVote({ w: 'a', d: 'w', k: 'w', a: 'b' }, vr, { k: 'night', d: 'vote' }).out, null); // out voters don't count: a 1 vs b 1
+
+assert.equal(villageWinner(vr), null);
+assert.equal(villageWinner(vr, { w: 'vote' }), 'village');
+assert.equal(villageWinner(vr, { d: 'night', k: 'night', a: 'vote' }), 'wolves'); // 1 wolf vs 1 villager
+assert.deepEqual(villagePoints(vr, { a: 'night' }, 'village'), { w: 0, d: 700, k: 700, a: 500, b: 700 });
+assert.deepEqual(villagePoints(vr, {}, 'wolves'), { w: 700, d: 0, k: 0, a: 0, b: 0 });
 
 console.log('all game checks passed, roasts:', roastCount());

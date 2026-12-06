@@ -1,7 +1,7 @@
 ﻿# Game Night
 
 Party games played on phones. One person creates a room, everyone joins with a 4-letter code.
-Games: **Police & Thief** and **Name Place Animal Thing**.
+Games: **Police & Thief**, **Name Place Animal Thing** and **Night Village**.
 
 - Hosting: GitHub Pages (free, static files only)
 - Live rooms: Firebase Realtime Database (free "Spark" plan) with anonymous sign-in (no accounts)
@@ -67,6 +67,13 @@ Then open http://localhost:5500. `localhost` is already an authorized Firebase d
 4. Finished early? Tap **I'm done**. When every online player is done, the round ends without waiting for the timer. Tap again to undo.
 5. On the check screen, tap âœ— on answers you think are wrong. If more than half of the other players cross an answer, it scores 0.
 6. The host taps **Lock scores**. A unique answer scores 10, a shared one 5, and a blank, wrong-letter or crossed one 0.
+
+## How Night Village goes
+
+1. 5 or more players. The host taps **Deal the roles**. Each player holds their card to see it: Wolf (2 Wolves from 8 players, and they know each other), Doctor, Detective or Villager.
+2. **Night:** everyone secretly picks a player, so nobody can tell who has a power. The Wolf's pick is knocked out, unless the Doctor picked the same person. The Detective's card shows whether their pick is a Wolf.
+3. **Day:** everyone hears who was knocked out and their role. Argue, then vote. When everyone has voted (plus 4 seconds to change your mind), the top vote is sent away. A tie sends nobody. The host can tap **Wake the village now** or **Count votes now** if someone is slow.
+4. Villagers win when every Wolf is out. Wolves win when they equal the rest. Each winner gets 500, plus 200 if still standing.
 
 ## Switching games
 

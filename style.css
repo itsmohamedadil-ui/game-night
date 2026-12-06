@@ -609,3 +609,30 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .roast-pop, .roast-pop__card, .roast-pop__siren { animation: none; }
 }
+
+/* ---------- Night Village ---------- */
+.role-wolf { --field: #7a1f2b; }
+.role-doctor { --field: #1f7a6a; }
+.role-detective { --field: #4a3a8c; }
+.role-villager { --field: #8c6a1c; }
+
+body:has(.app[data-screen="night"]) { background: #03060f; }
+.village { display: grid; justify-items: center; gap: 14px; text-align: center; padding-top: 8px; }
+.moon { width: 64px; height: 64px; fill: #f3e9c6; stroke: none; }
+.news {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 14px 18px; border-radius: 18px; background: var(--lacquer-2);
+  box-shadow: inset 0 0 0 1px rgb(76 157 255 / .28); font-size: 1.15rem; font-weight: 600; line-height: 1.35;
+}
+.news .av { width: 40px; height: 40px; }
+.news.is-bad { box-shadow: inset 0 0 0 2px var(--vermilion-hi); }
+.news.is-good { box-shadow: inset 0 0 0 2px #5fc38a; }
+.chit__task { color: var(--ivory); font-size: .95rem; line-height: 1.3; padding: 0 12px; }
+.chit__pack { color: #ffb3b3; font-size: .9rem; font-weight: 600; padding: 0 12px; }
+.pick-list { width: 100%; display: grid; gap: 14px; padding: 18px; border-radius: 20px; background: var(--lacquer-2); box-shadow: inset 0 0 0 1px rgb(76 157 255 / .28); }
+.suspect__votes { margin-left: auto; display: inline-flex; gap: 2px; }
+.suspect__votes .av { width: 22px; height: 22px; margin: 0; }
+.suspect.has-votes { justify-content: flex-start; }
+.is-out-note { color: var(--ivory-dim); font-style: italic; }
+.reveal__item.is-out .reveal__who b { text-decoration: line-through; text-decoration-thickness: 2px; }
+.verdict.is-wolves .verdict__title { color: var(--vermilion-hi); }
