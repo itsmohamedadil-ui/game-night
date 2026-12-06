@@ -575,3 +575,37 @@ html, body { overflow-x: clip; }
 @keyframes roast-in { from { opacity: 0; transform: translateY(12px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .roast { animation: none; } }
 .board__name small { margin-left: .35em; }
+
+/* ---------- roast pop-up ---------- */
+.roast-pop {
+  --hz-a: #ffcc00; --hz-b: #d7142c; --flash: rgb(150 10 30 / .82);
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px;
+  background: rgb(4 8 20 / .82); animation: roast-flash .45s 4 steps(1);
+}
+.roast-pop.is-win { --hz-a: #ffd36b; --hz-b: #1f4fbf; --flash: rgb(31 79 191 / .82); }
+.roast-pop.is-closing { opacity: 0; transition: opacity .25s; }
+.roast-pop__card {
+  width: min(100%, 380px); display: grid; justify-items: center; gap: 10px; text-align: center;
+  padding: 26px 22px 22px; border-radius: 24px; background: var(--lacquer-2);
+  border: 10px solid transparent;
+  background-image: linear-gradient(var(--lacquer-2), var(--lacquer-2)),
+    repeating-linear-gradient(-45deg, var(--hz-a) 0 14px, #111 14px 28px);
+  background-origin: border-box; background-clip: padding-box, border-box;
+  animation: roast-slam .55s cubic-bezier(.2, 1.4, .4, 1) both, roast-shake .5s .55s both;
+}
+.roast-pop__siren {
+  margin: 0; padding: 4px 14px; border-radius: 999px; background: var(--hz-b); color: #fff;
+  font: 800 .85rem var(--display); letter-spacing: .14em; text-transform: uppercase;
+  animation: roast-blink .5s 6 steps(1);
+}
+.roast-pop__av .av { width: 96px; height: 96px; margin: 0; box-shadow: 0 0 0 4px var(--hz-a); }
+.roast-pop__rank { margin: 0; color: var(--hz-a); font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.roast-pop__text { margin: 0; font-size: clamp(1.35rem, 6vw, 1.7rem); line-height: 1.25; }
+.roast-pop__ok { width: 100%; margin-top: 6px; }
+@keyframes roast-flash { 50% { background: var(--flash); } }
+@keyframes roast-slam { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } }
+@keyframes roast-shake { 20%, 60% { transform: translateX(-8px) rotate(-1deg); } 40%, 80% { transform: translateX(8px) rotate(1deg); } }
+@keyframes roast-blink { 50% { background: var(--hz-a); color: #111; } }
+@media (prefers-reduced-motion: reduce) {
+  .roast-pop, .roast-pop__card, .roast-pop__siren { animation: none; }
+}

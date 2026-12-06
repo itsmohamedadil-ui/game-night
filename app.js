@@ -294,6 +294,7 @@ function viewEnded() {
       tiedTop: winners.length > 1, bottom: rows.length > 1 && r.s === low && low < top }, seeded(`${state.code}:${state.meta.round}:${state.meta.createdAt}:${r.u}`), used),
   }));
   const mine = lines.find(l => l.u === state.uid);
+  myRoast = mine && { ...mine, key: `${state.code}:${state.meta.createdAt}:${state.meta.round}` };
   return `
   ${roomBar()}
   <section class="final">
@@ -470,6 +471,12 @@ function render() {
   app.innerHTML = html;
   if (status === 'writing') spinLetter();
 
+  // Wait a beat: the "ended" status can arrive before the final scores, and the drumroll needs a pause anyway.
+  if (status === 'ended' && myRoast && roastedKey !== myRoast.key) {
+    roastedKey = myRoast.key;
+    setTimeout(() => { if (state.meta?.status === 'ended' && myRoast) roastPopup(myRoast); }, 900);
+  }
+
   const res = gameId() === 'policeThief' && status === 'result' && state.pub?.result;
   if (res && alarmedRound !== state.pub.round) {
     alarmedRound = state.pub.round;
@@ -519,6 +526,64 @@ function alarm(caught) {
   gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.1);
   osc.start(t);
   osc.stop(t + 3.2);
+}
+
+// ---------- end-of-game roast pop-up: hazard colours, rimshot + laughing crowd ----------
+let myRoast = null, roastedKey = null;
+
+function roastPopup(r) {
+  document.querySelector('.roast-pop')?.remove();
+  const win = ['champion', 'closeWin', 'tiedTop'].includes(r.kind);
+  const el = document.createElement('div');
+  el.className = `roast-pop ${win ? 'is-win' : 'is-lose'}`;
+  el.setAttribute('role', 'alertdialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-labelledby', 'roast-pop-text');
+  el.innerHTML = `<div class="roast-pop__card">
+    <p class="roast-pop__siren">Roast alert</p>
+    <span class="roast-pop__av">${av(r.u)}</span>
+    <p class="roast-pop__rank">#${r.rank} · ${fmt(r.s)} points</p>
+    <h2 class="roast-pop__text" id="roast-pop-text">${esc(r.text)}</h2>
+    <button class="btn btn--accent roast-pop__ok" type="button">${win ? 'I accept my crown' : 'Ouch. Fine.'}</button>
+  </div>`;
+  const close = () => { el.classList.add('is-closing'); setTimeout(() => el.remove(), 250); };
+  el.addEventListener('click', e => { if (e.target === el || e.target.closest('.roast-pop__ok')) close(); });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.body.append(el);
+  el.querySelector('.roast-pop__ok').focus({ preventScroll: true });
+  if (!muted() && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.([70, 50, 70, 50, 70, 50, 250]);
+  laugh();
+}
+
+function laugh() {
+  if (!audio || muted()) return;
+  const t = audio.currentTime + 0.05, out = audio.destination;
+  const hit = (freq, at) => { // ba-dum
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.setValueAtTime(freq, at); o.frequency.exponentialRampToValueAtTime(freq * 0.6, at + 0.15);
+    g.gain.setValueAtTime(0.25, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+    o.connect(g).connect(out); o.start(at); o.stop(at + 0.2);
+  };
+  hit(200, t); hit(150, t + 0.16);
+  // tss: a burst of filtered noise
+  const noise = audio.createBuffer(1, audio.sampleRate * 0.5, audio.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = audio.createBufferSource(), hp = audio.createBiquadFilter(), ng = audio.createGain();
+  src.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 6000;
+  ng.gain.setValueAtTime(0.12, t + 0.34); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+  src.connect(hp).connect(ng).connect(out); src.start(t + 0.34); src.stop(t + 0.82);
+  // a little crowd going "ha ha ha": sawtooth voices through an "ah" vowel filter, pitch falling
+  [[290, 0], [370, 0.07], [230, 0.12], [430, 0.2]].forEach(([base, lag]) => {
+    for (let i = 0; i < 7; i++) {
+      const at = t + 0.55 + lag + i * 0.16 + Math.random() * 0.025, f = base * (1 - i * 0.035);
+      const o = audio.createOscillator(), bp = audio.createBiquadFilter(), g = audio.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f * 1.08, at); o.frequency.exponentialRampToValueAtTime(f * 0.82, at + 0.12);
+      bp.type = 'bandpass'; bp.frequency.value = 850 + Math.random() * 150; bp.Q.value = 2.5;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.07, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.13);
+      o.connect(bp).connect(g).connect(out); o.start(at); o.stop(at + 0.15);
+    }
+  });
 }
 
 function beep(freq, dur, type = 'sine', vol = 0.08) {
@@ -720,6 +785,7 @@ function leaveListeners() {
 }
 
 function leaveRoom() {
+  document.querySelector('.roast-pop')?.remove();
   if (state.code && db) set(ref(db, `rooms/${state.code}/presence/${state.uid}`), false).catch(() => {});
   leaveListeners();
   state.code = null;
