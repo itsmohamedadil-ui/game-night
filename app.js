@@ -86,7 +86,7 @@ function viewHome() {
       <span class="field__label">Your name</span>
       <input name="name" maxlength="20" autocomplete="nickname" required value="${esc(savedName())}" placeholder="e.g. Ammi, Zaid, Uncle Rafi">
     </label>
-    <button class="btn btn--gold" data-action="create" ${configured ? '' : 'disabled'}>Create a room</button>
+    <button class="btn btn--accent" data-action="create" ${configured ? '' : 'disabled'}>Create a room</button>
     <div class="or"><span>or join a friend</span></div>
     <div class="join">
       <label class="field field--code">
@@ -133,7 +133,7 @@ function viewLobby() {
       </li>`).join('')}
     </ul>
     ${isHost()
-      ? `<button class="btn btn--gold" data-action="start" ${need ? 'disabled' : ''}>Deal the cards</button>
+      ? `<button class="btn btn--accent" data-action="start" ${need ? 'disabled' : ''}>Deal the cards</button>
          <p class="hint">${need ? `Waiting for ${need} more ${need === 1 ? 'player' : 'players'}. Share the code!` : 'Everyone here? Deal when ready.'}</p>`
       : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to deal the cards…</p>`}
   </section>
@@ -221,7 +221,7 @@ function viewResult() {
   ${leaderboard()}
 
   ${isHost()
-    ? `<div class="actions"><button class="btn btn--gold" data-action="start">Next round</button>
+    ? `<div class="actions"><button class="btn btn--accent" data-action="start">Next round</button>
        <button class="btn btn--ghost" data-action="end">End game</button></div>`
     : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to deal the next round…</p>`}`;
 }
@@ -239,7 +239,7 @@ function viewEnded() {
     <p class="final__score">${fmt(top)} points</p>
   </section>
   ${leaderboard()}
-  <div class="actions"><button class="btn btn--gold" data-action="leave">Play again</button></div>`;
+  <div class="actions"><button class="btn btn--accent" data-action="leave">Play again</button></div>`;
 }
 
 function roomBar() {
