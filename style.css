@@ -1,21 +1,22 @@
 :root {
-  --lacquer: #2b0a0d;
-  --lacquer-2: #3d0f13;
-  --lacquer-3: #561419;
+  --lacquer: #070d1f;
+  --lacquer-2: #0f1a36;
+  --lacquer-3: #1b2f63;
+  --blue: #1f4fbf;
   --vermilion: #c0362a;
   --vermilion-hi: #d8473a;
   --gold: #e2b350;
   --gold-hi: #f2cc72;
   --gold-dim: #a3803a;
-  --ivory: #f7ead2;
-  --ivory-dim: #dcc6a2;
+  --ivory: #eef2fb;
+  --ivory-dim: #b3c0dc;
 
   --r-king: #c27417;
-  --r-queen: #2c4796;
+  --r-queen: #5b2a86;
   --r-minister: #2e6a3c;
   --r-soldier: #8c3b1c;
-  --r-police: #1c2c58;
-  --r-thief: #141012;
+  --r-police: #2556c4;
+  --r-thief: #0b0d14;
 
   --display: 'Rozha One', 'Iowan Old Style', Georgia, serif;
   --body: 'Mukta', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -32,7 +33,7 @@ body {
   color: var(--ivory);
   background:
     radial-gradient(120% 60% at 50% -10%, var(--lacquer-3) 0%, transparent 60%),
-    radial-gradient(80% 50% at 50% 110%, #1c0608 0%, transparent 70%),
+    radial-gradient(80% 50% at 50% 110%, #03060f 0%, transparent 70%),
     var(--lacquer);
   background-attachment: fixed;
 }
@@ -95,7 +96,7 @@ small { font-size: .82em; color: var(--ivory-dim); }
 .mast__title {
   font-size: clamp(3.2rem, 15vw, 4.75rem);
   color: var(--gold);
-  text-shadow: 0 2px 0 #1a0507, 0 10px 30px rgb(0 0 0 / .35);
+  text-shadow: 0 2px 0 #02050d, 0 10px 30px rgb(0 0 0 / .35);
 }
 .mast__sub { margin-top: 10px; color: var(--ivory-dim); font-size: 1.05rem; }
 
@@ -152,7 +153,7 @@ input {
   caret-color: var(--gold);
   transition: border-color .2s;
 }
-input::placeholder { color: #a88f75; font-weight: 400; }
+input::placeholder { color: #7f8db0; font-weight: 400; }
 input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgb(226 179 80 / .25); }
 .field--code input { font-family: var(--display); font-size: 1.6rem; letter-spacing: .3em; text-transform: uppercase; text-align: center; padding-left: calc(14px + .3em); }
 
@@ -200,7 +201,7 @@ input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rg
   margin: 0 calc(var(--pad) * -1);
   padding: calc(10px + env(safe-area-inset-top)) var(--pad) 10px;
   display: flex; align-items: center; gap: 12px;
-  background: rgb(43 10 13 / .92);
+  background: rgb(7 13 31 / .92);
   border-bottom: 1px solid rgb(226 179 80 / .22);
 }
 .bar__brand { font-family: var(--display); color: var(--gold); font-size: 1.2rem; }
@@ -238,7 +239,7 @@ input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rg
 .seat.is-away .seat__dot { background: transparent; box-shadow: inset 0 0 0 2px var(--ivory-dim); }
 .seat__away { margin-left: auto; font-size: .85rem; color: var(--ivory-dim); }
 .tag { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold-dim); }
-.tag--you { color: var(--ivory-dim); box-shadow: inset 0 0 0 1px rgb(220 198 162 / .4); }
+.tag--you { color: var(--ivory-dim); box-shadow: inset 0 0 0 1px rgb(179 192 220 / .4); }
 
 .hint { color: var(--ivory-dim); text-align: center; font-size: 1rem; }
 .hint--live { color: var(--ivory); font-size: 1.1rem; }
@@ -275,15 +276,15 @@ input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rg
   display: grid; place-items: center; align-content: center; gap: 4px;
   box-shadow:
     inset 0 0 0 6px var(--gold),
-    inset 0 0 0 14px var(--field, var(--vermilion)),
+    inset 0 0 0 14px var(--field, var(--blue)),
     inset 0 0 0 16px var(--gold-dim),
     0 24px 50px -16px rgb(0 0 0 / .7);
 }
 .chit__back {
-  --field: var(--vermilion);
+  --field: var(--blue);
   background:
     radial-gradient(circle at 35% 28%, rgb(255 255 255 / .16), transparent 55%),
-    var(--vermilion);
+    var(--blue);
   color: var(--gold);
 }
 .chit__back svg { width: 84%; height: 84%; }
