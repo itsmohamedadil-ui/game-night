@@ -196,9 +196,11 @@ function viewResult() {
   const uids = Object.keys(roles).sort((a, b) => order.indexOf(roles[a]) - order.indexOf(roles[b]));
   const stolen = res.stolen || {};
   const totalStolen = Object.values(stolen).reduce((s, v) => s + v, 0);
+  const tapeText = res.correct ? 'Police · Caught red-handed · ' : 'SOS · Thief on the run · ';
   return `
   ${roomBar()}
-  <section class="verdict ${res.correct ? 'is-caught' : 'is-escaped'}">
+  <section class="verdict ${res.correct ? 'is-caught' : 'is-escaped'} ${Date.now() < alarmUntil ? 'is-fresh' : ''}">
+    <div class="tape" aria-hidden="true"><span>${tapeText.repeat(6)}</span><span>${tapeText.repeat(6)}</span></div>
     ${card(res.correct ? 'police' : 'thief', { size: 'lg', label: false })}
     <h2 class="verdict__title">${res.correct ? 'Caught!' : 'The Thief escaped!'}</h2>
     <p class="verdict__text">
@@ -246,6 +248,7 @@ function roomBar() {
   return `<header class="bar">
     <span class="bar__brand">Game Night</span>
     <span class="bar__code">Room <b>${esc(state.code)}</b></span>
+    <button class="bar__leave" data-action="sound" aria-pressed="${!muted()}">Sound ${muted() ? 'off' : 'on'}</button>
     <button class="bar__leave" data-action="leave">Leave</button>
   </header>`;
 }
@@ -265,6 +268,56 @@ function render() {
     window.scrollTo(0, 0);
   }
   app.innerHTML = html;
+
+  const res = state.meta?.status === 'result' && state.pub?.result;
+  if (res && alarmedRound !== state.pub.round) {
+    alarmedRound = state.pub.round;
+    alarm(res.correct);
+  }
+}
+
+// ---------- alarm: flashing lights, siren, SOS vibration ----------
+let audio = null, alarmedRound = null, alarmUntil = 0;
+const muted = () => localStorage.getItem('gn:mute') === '1';
+// Browsers only allow sound after a tap, so unlock audio on the first one.
+document.addEventListener('pointerdown', () => {
+  try { audio ??= new AudioContext(); audio.resume(); } catch {}
+}, { passive: true });
+
+function alarm(caught) {
+  alarmUntil = Date.now() + 3000;
+  render();
+  document.querySelector('.alarm')?.remove();
+  const el = document.createElement('div');
+  el.className = `alarm alarm--${caught ? 'caught' : 'escaped'}`;
+  el.setAttribute('aria-hidden', 'true');
+  document.body.append(el);
+  setTimeout(() => el.remove(), 3600);
+
+  // SOS in Morse: ... --- ...
+  if (!muted() && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.([100, 60, 100, 60, 100, 180, 300, 60, 300, 60, 300, 180, 100, 60, 100, 60, 100]);
+  if (!audio || muted()) return;
+
+  const t = audio.currentTime;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.connect(gain).connect(audio.destination);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.09, t + 0.05);
+  if (caught) { // police two-tone: hee-haw
+    osc.type = 'square';
+    for (let i = 0; i < 8; i++) osc.frequency.setValueAtTime(i % 2 ? 740 : 960, t + i * 0.38);
+  } else { // rising air-raid wail
+    osc.type = 'sawtooth';
+    for (let i = 0; i < 3; i++) {
+      osc.frequency.setValueAtTime(380, t + i * 1);
+      osc.frequency.exponentialRampToValueAtTime(1250, t + i * 1 + 0.8);
+    }
+  }
+  gain.gain.setValueAtTime(0.09, t + 2.8);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.1);
+  osc.start(t);
+  osc.stop(t + 3.2);
 }
 
 // ---------- room lifecycle ----------
@@ -418,6 +471,8 @@ app.addEventListener('click', async e => {
       else { await navigator.clipboard.writeText(`${text} ${url}`); toast('Invite link copied.'); }
     } else if (action === 'start') {
       btn.disabled = true; await startRound();
+    } else if (action === 'sound') {
+      localStorage.setItem('gn:mute', muted() ? '0' : '1'); render();
     } else if (action === 'pick') {
       state.selected = btn.dataset.uid; render();
     } else if (action === 'accuse') {
