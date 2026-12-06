@@ -5,6 +5,7 @@ import { firebaseConfig } from './firebase-config.js';
 import { games, ROLES, STEAL_PCT, CATCH_POINTS, NPAT_CATEGORIES, NPAT_SECONDS, normalize, isValid } from './game.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O, easy to read aloud
+const AVATARS = ['🦁', '🐯', '🐼', '🐨', '🐸', '🐵', '🦊', '🐻', '🐰', '🐶', '🐱', '🦄', '🐧', '🐙', '🦉', '🐢'];
 const CAT_LABEL = { name: 'Name', place: 'Place', animal: 'Animal', thing: 'Thing' };
 const configured = !Object.values(firebaseConfig).includes('PASTE_ME');
 
@@ -30,6 +31,13 @@ const isHost = () => state.meta?.hostUid === state.uid;
 const fmt = n => Number(n || 0).toLocaleString();
 const roomRef = (p = '') => ref(db, `rooms/${state.code}${p ? '/' + p : ''}`);
 const savedName = () => localStorage.getItem('gn:name') || '';
+const myAvatar = () => {
+  let a = localStorage.getItem('gn:avatar');
+  if (!AVATARS.includes(a)) localStorage.setItem('gn:avatar', a = AVATARS[Math.floor(Math.random() * AVATARS.length)]);
+  return a;
+};
+const av = uid => `<span class="av" aria-hidden="true">${esc(state.players[uid]?.avatar || '🙂')}</span>`;
+const me = name => ({ name, avatar: myAvatar() });
 
 function toast(msg) {
   toastEl.textContent = msg;
@@ -58,7 +66,7 @@ function leaderboard() {
     <ol class="board__list">
       ${rows.map((r, i) => `<li class="board__row ${r.s === top && top > 0 ? 'is-top' : ''} ${r.u === state.uid ? 'is-me' : ''}">
         <span class="board__rank">${i + 1}</span>
-        <span class="board__name">${esc(nameOf(r.u))}${r.u === state.uid ? ' <small>(you)</small>' : ''}</span>
+        <span class="board__name">${av(r.u)}${esc(nameOf(r.u))}${r.u === state.uid ? ' <small>(you)</small>' : ''}</span>
         <span class="board__score">${fmt(r.s)}</span>
       </li>`).join('')}
     </ol>
@@ -83,13 +91,14 @@ function viewHome() {
       <input name="name" maxlength="20" autocomplete="nickname" required value="${esc(savedName())}" placeholder="e.g. Ammi, Zaid, Uncle Rafi">
     </label>
 
-    <fieldset class="picker">
-      <legend class="field__label">Pick a game</legend>
-      ${gameTile('policeThief', `${card('police', { size: 'md', label: false })}${card('thief', { size: 'md', label: false })}`,
-        'Secret cards. The Police gets one guess to catch the Thief.', '4+ players')}
-      ${gameTile('npat', `<span class="letter-tile letter-tile--md">B</span>`,
-        'A random letter, 60 seconds, four words. Be quick, be original.', '2+ players')}
+    <fieldset class="avatars">
+      <legend class="field__label">Your avatar</legend>
+      <div class="avatars__grid" role="radiogroup" aria-label="Avatar">
+        ${AVATARS.map(a => `<button type="button" class="avatar ${a === myAvatar() ? 'is-on' : ''}" role="radio" aria-checked="${a === myAvatar()}" data-action="avatar" data-av="${a}">${a}</button>`).join('')}
+      </div>
     </fieldset>
+
+    ${gamePicker(state.pick)}
 
     <button class="btn btn--accent" data-action="create" ${configured ? '' : 'disabled'}>Create a ${esc(games[state.pick].name)} room</button>
     <div class="or"><span>or join a friend</span></div>
@@ -123,8 +132,18 @@ function viewHome() {
   </details>`}`;
 }
 
-function gameTile(id, art, lede, players) {
-  const on = state.pick === id;
+function gamePicker(current, legend = 'Pick a game') {
+  return `<fieldset class="picker">
+    <legend class="field__label">${legend}</legend>
+    ${gameTile('policeThief', `${card('police', { size: 'md', label: false })}${card('thief', { size: 'md', label: false })}`,
+      'Secret cards. The Police gets one guess to catch the Thief.', '4+ players', current)}
+    ${gameTile('npat', `<span class="letter-tile letter-tile--md">B</span>`,
+      'A random letter, 60 seconds, four words. Be quick, be original.', '2+ players', current)}
+  </fieldset>`;
+}
+
+function gameTile(id, art, lede, players, current) {
+  const on = current === id;
   return `<button type="button" class="game ${on ? 'is-on' : ''}" role="radio" aria-checked="${on}" data-action="choose" data-game="${id}">
     <span class="game__art" aria-hidden="true">${art}</span>
     <span class="game__text"><span class="game__name">${esc(games[id].name)}</span><span class="game__lede">${lede}</span><span class="game__meta">${players}</span></span>
@@ -136,11 +155,11 @@ function viewLobby() {
   const online = uids.filter(u => state.presence[u]);
   const need = Math.max(0, games[gameId()].minPlayers - online.length);
   const hasScores = Object.keys(state.scores).length > 0;
-  const startLabel = gameId() === 'npat' ? 'Start the first round' : 'Deal the cards';
+  const startLabel = gameId() === 'npat' ? 'Start the round' : 'Deal the cards';
   return `
   ${roomBar()}
   <section class="lobby">
-    <p class="lobby__game">${esc(games[gameId()].name)}</p>
+    ${isHost() ? '' : `<p class="lobby__game">${esc(games[gameId()].name)}</p>`}
     <p class="lobby__label">Room code</p>
     <p class="code" aria-label="Room code ${state.code.split('').join(' ')}">${state.code.split('').map(c => `<span>${c}</span>`).join('')}</p>
     <button class="btn btn--ghost btn--sm" data-action="share"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg>Share invite</button>
@@ -151,16 +170,17 @@ function viewLobby() {
     <ul class="seats">
       ${uids.map(u => `<li class="seat ${state.presence[u] ? '' : 'is-away'}">
         <span class="seat__dot" aria-hidden="true"></span>
-        <span class="seat__name">${esc(nameOf(u))}</span>
+        ${av(u)}<span class="seat__name">${esc(nameOf(u))}</span>
         ${u === state.meta.hostUid ? '<span class="tag">host</span>' : ''}
         ${u === state.uid ? '<span class="tag tag--you">you</span>' : ''}
         ${state.presence[u] ? '' : '<span class="seat__away">away</span>'}
       </li>`).join('')}
     </ul>
     ${isHost()
-      ? `<button class="btn btn--accent" data-action="start" ${need ? 'disabled' : ''}>${startLabel}</button>
+      ? `${gamePicker(gameId(), 'Game to play')}
+         <button class="btn btn--accent" data-action="start" ${need ? 'disabled' : ''}>${startLabel}</button>
          <p class="hint">${need ? `Waiting for ${need} more ${need === 1 ? 'player' : 'players'}. Share the code!` : 'Everyone here? Start when ready.'}</p>`
-      : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to start…</p>`}
+      : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to pick a game and start…</p>`}
   </section>
   ${hasScores ? leaderboard() : ''}`;
 }
@@ -180,7 +200,7 @@ function viewRound() {
       <h3 id="acc-h" class="accuse__title">Who is the Thief?</h3>
       <p class="hint">Look them in the eye. You only get one guess.</p>
       <div class="suspects" role="radiogroup" aria-label="Suspects">
-        ${suspects.map(u => `<button class="suspect ${state.selected === u ? 'is-picked' : ''}" role="radio" aria-checked="${state.selected === u}" data-action="pick" data-uid="${u}">${esc(nameOf(u))}</button>`).join('')}
+        ${suspects.map(u => `<button class="suspect ${state.selected === u ? 'is-picked' : ''}" role="radio" aria-checked="${state.selected === u}" data-action="pick" data-uid="${u}">${av(u)}${esc(nameOf(u))}</button>`).join('')}
       </div>
       <button class="btn btn--vermilion" data-action="accuse" ${state.selected && !state.busy ? '' : 'disabled'}>
         ${state.selected ? `Arrest ${esc(nameOf(state.selected))}` : 'Pick a suspect'}
@@ -239,7 +259,7 @@ function viewResult() {
       const p = (res.points || {})[u] || 0;
       return `<li class="reveal__item">
         ${card(roles[u], { size: 'sm', label: false })}
-        <span class="reveal__who"><b>${esc(nameOf(u))}</b><small>${ROLES[roles[u]].name}${stolen[u] ? ` · robbed ${fmt(stolen[u])}` : ''}</small></span>
+        <span class="reveal__who"><b>${av(u)}${esc(nameOf(u))}</b><small>${ROLES[roles[u]].name}${stolen[u] ? ` · robbed ${fmt(stolen[u])}` : ''}</small></span>
         <span class="reveal__pts ${p < 0 ? 'is-neg' : ''}">${p > 0 ? '+' : ''}${fmt(p)}</span>
       </li>`;
     }).join('')}
@@ -249,6 +269,7 @@ function viewResult() {
 
   ${isHost()
     ? `<div class="actions"><button class="btn btn--accent" data-action="start">Next round</button>
+       <button class="btn btn--ghost" data-action="switch">Play a different game</button>
        <button class="btn btn--ghost" data-action="end">End game</button></div>`
     : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to deal the next round…</p>`}`;
 }
@@ -330,7 +351,7 @@ function viewScoring() {
           const mine = !!state.vetoes[c]?.[u]?.[state.uid];
           const canVeto = u !== state.uid && isValid(s.a, pub.letter);
           return `<li class="check__row ${s.why ? 'is-out' : ''}">
-            <span class="check__who">${esc(nameOf(u))}</span>
+            <span class="check__who">${av(u)}${esc(nameOf(u))}</span>
             <span class="check__ans">${s.a ? esc(s.a) : '—'}</span>
             ${canVeto
               ? `<button class="veto ${mine ? 'is-on' : ''}" data-action="veto" data-cat="${c}" data-uid="${u}" aria-pressed="${mine}">${mine ? 'Vetoed' : 'Veto'}${s.votes ? ` ${s.votes}/${s.need}` : ''}</button>`
@@ -361,7 +382,7 @@ function viewNpatResult() {
 
   <ul class="tally" aria-label="Round scores">
     ${uids.map(u => `<li class="tally__item">
-      <div class="tally__top"><b>${esc(nameOf(u))}</b><span class="reveal__pts">+${fmt(res.points?.[u] || 0)}</span></div>
+      <div class="tally__top"><b>${av(u)}${esc(nameOf(u))}</b><span class="reveal__pts">+${fmt(res.points?.[u] || 0)}</span></div>
       <div class="chips">
         ${NPAT_CATEGORIES.map(c => {
           const p = res.detail?.[u]?.[c] ?? 0;
@@ -376,6 +397,7 @@ function viewNpatResult() {
 
   ${isHost()
     ? `<div class="actions"><button class="btn btn--accent" data-action="start">Next letter</button>
+       <button class="btn btn--ghost" data-action="switch">Play a different game</button>
        <button class="btn btn--ghost" data-action="end">End game</button></div>`
     : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to start the next round…</p>`}`;
 }
@@ -596,7 +618,7 @@ async function createRoom(name) {
     try {
       await update(ref(db, `rooms/${code}`), {
         meta: { hostUid: state.uid, gameId: state.pick, status: 'lobby', round: 0, createdAt: Date.now() },
-        [`players/${state.uid}`]: { name },
+        [`players/${state.uid}`]: me(name),
       });
       return enterRoom(code);
     } catch (e) {
@@ -611,7 +633,7 @@ async function joinRoom(code, name) {
   const meta = await get(ref(db, `rooms/${code}/meta`));
   if (!meta.exists()) return toast(`No room called ${code}. Check the code.`);
   if (meta.val().status === 'ended') return toast('That game has ended. Ask for a new code.');
-  await set(ref(db, `rooms/${code}/players/${state.uid}`), { name });
+  await set(ref(db, `rooms/${code}/players/${state.uid}`), me(name));
   enterRoom(code);
 }
 
@@ -764,12 +786,16 @@ app.addEventListener('click', async e => {
     } else if (action === 'accuse') {
       state.busy = true; render();
       await set(roomRef('public/guessUid'), state.selected);
-    } else if (action === 'choose') {
+    } else if (action === 'choose' && state.code) {
+      if (isHost() && state.meta.status === 'lobby') await set(roomRef('meta/gameId'), btn.dataset.game);
+    } else if (action === 'choose' || action === 'avatar') {
       localStorage.setItem('gn:name', form.name.value.trim());
       state.codeDraft = form.code.value;
-      state.pick = btn.dataset.game;
-      localStorage.setItem('gn:game', state.pick);
+      if (action === 'avatar') localStorage.setItem('gn:avatar', btn.dataset.av);
+      else localStorage.setItem('gn:game', state.pick = btn.dataset.game);
       render();
+    } else if (action === 'switch') {
+      await update(roomRef(), { 'meta/status': 'lobby' });
     } else if (action === 'done') {
       const meDone = !!state.done[state.uid];
       btn.disabled = true;

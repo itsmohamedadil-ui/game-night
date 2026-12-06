@@ -532,3 +532,19 @@ html, body { overflow-x: clip; }
 .chip--0 { color: var(--ivory-dim); text-decoration: line-through; }
 .chip--0 b { background: transparent; color: var(--ivory-dim); box-shadow: inset 0 0 0 1px var(--ivory-dim); }
 .verdict.is-npat .verdict__title { color: var(--accent-hi); }
+
+/* ---------- avatars ---------- */
+.avatars { border: 0; margin: 0; padding: 0; min-width: 0; }
+.avatars legend { padding: 0; margin-bottom: 6px; }
+.avatars__grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.avatar {
+  aspect-ratio: 1; min-height: 36px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--lacquer-2); font-size: 1.35rem; line-height: 1;
+  display: grid; place-items: center; transition: transform .12s, background .12s;
+}
+.avatar:hover { background: var(--lacquer-3); }
+.avatar.is-on { background: #0d2049; box-shadow: inset 0 0 0 2.5px var(--accent); transform: scale(1.06); }
+.av { display: inline-block; margin-right: .35em; font-size: 1.15em; line-height: 1; vertical-align: -.1em; }
+.seat .av { margin-right: 0; font-size: 1.5rem; }
+.panel .picker { margin-bottom: 14px; }
+@media (prefers-reduced-motion: reduce) { .avatar { transition: none; } .avatar.is-on { transform: none; } }

@@ -1,4 +1,4 @@
-# Game Night
+﻿# Game Night
 
 Party games played on phones. One person creates a room, everyone joins with a 4-letter code.
 Games: **Police & Thief** and **Name Place Animal Thing**.
@@ -19,11 +19,11 @@ Games: **Police & Thief** and **Name Place Animal Thing**.
 ## 1. Set up Firebase (about 10 minutes, one time)
 
 1. Go to https://console.firebase.google.com, then **Add project**. Analytics can be off.
-2. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable**.
-3. **Build → Realtime Database → Create database**. Pick a location near you and start in **locked mode**.
+2. **Build â†’ Authentication â†’ Get started â†’ Sign-in method â†’ Anonymous â†’ Enable**.
+3. **Build â†’ Realtime Database â†’ Create database**. Pick a location near you and start in **locked mode**.
 4. In the database, open the **Rules** tab, paste the contents of `database.rules.json`, then **Publish**.
-5. **Project settings (gear) → Your apps → Web (`</>`)**. Register an app (no hosting needed) and copy the `firebaseConfig` values into `firebase-config.js`. Make sure `databaseURL` is included; it's shown on the Realtime Database page.
-6. After you publish the site (step 2 below), go to **Authentication → Settings → Authorized domains** and add `YOUR-USERNAME.github.io`.
+5. **Project settings (gear) â†’ Your apps â†’ Web (`</>`)**. Register an app (no hosting needed) and copy the `firebaseConfig` values into `firebase-config.js`. Make sure `databaseURL` is included; it's shown on the Realtime Database page.
+6. After you publish the site (step 2 below), go to **Authentication â†’ Settings â†’ Authorized domains** and add `YOUR-USERNAME.github.io`.
 
 The values in `firebase-config.js` are meant to be public. The rules are what protect the game: each player can read only their own card.
 
@@ -39,7 +39,7 @@ The values in `firebase-config.js` are meant to be public. The rules are what pr
    git remote add origin https://github.com/YOUR-USERNAME/game-night.git
    git push -u origin main
    ```
-3. In the repo, open **Settings → Pages**, set Source to **Deploy from a branch** with branch `main` and folder `/ (root)`, then **Save**.
+3. In the repo, open **Settings â†’ Pages**, set Source to **Deploy from a branch** with branch `main` and folder `/ (root)`, then **Save**.
 4. After a minute the game is live at `https://YOUR-USERNAME.github.io/game-night/`.
 
 ## Run it on your PC
@@ -51,7 +51,7 @@ Then open http://localhost:5500. `localhost` is already an authorized Firebase d
 
 ## How Police & Thief goes
 
-1. The host taps **Create a room** and shares the code or invite link.
+1. The host taps **Create a room** and shares the code or invite link. Everyone picks an avatar next to their name.
 2. With 4 or more players online, the host taps **Deal the cards**.
 3. Each player presses and holds their card to see their role. The card hides again when they let go.
 4. Everyone sees who the Police is. The Police picks a suspect and taps **Arrest**.
@@ -64,8 +64,12 @@ Then open http://localhost:5500. `localhost` is already an authorized Firebase d
 2. The host taps **Start round**. A letter spins and lands (never Q, X, Y or Z, and no repeats until all letters are used).
 3. Everyone has 60 seconds to write a Name, Place, Animal and Thing starting with that letter. Nobody can see anyone else's answers yet.
 4. Finished early? Tap **I'm done**. When every online player is done, the round ends without waiting for the timer. Tap again to undo.
-5. On the check screen, tap ✗ on answers you think are wrong. If more than half of the other players cross an answer, it scores 0.
+5. On the check screen, tap âœ— on answers you think are wrong. If more than half of the other players cross an answer, it scores 0.
 6. The host taps **Lock scores**. A unique answer scores 10, a shared one 5, and a blank, wrong-letter or crossed one 0.
+
+## Switching games
+
+In the room lobby the host sees both game tiles and can pick either one. After any round, **Play a different game** goes back to the lobby. Scores carry over, so the leaderboard covers the whole night.
 
 ## Known limits
 
