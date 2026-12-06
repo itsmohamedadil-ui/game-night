@@ -1,0 +1,69 @@
+# Game Night
+
+Party games played on phones. One person creates a room, everyone joins with a 4-letter code.
+First game: **Police & Thief**.
+
+- Hosting: GitHub Pages (free, static files only)
+- Live rooms: Firebase Realtime Database (free "Spark" plan) with anonymous sign-in (no accounts)
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html`, `style.css`, `app.js` | The app (screens, Firebase sync) |
+| `game.js` | Rules and points. Change role points, `CATCH_POINTS` or `STEAL_PCT` here |
+| `firebase-config.js` | Your Firebase keys go here |
+| `database.rules.json` | Security rules to paste into Firebase |
+| `test.mjs` | Rules check: `node test.mjs` |
+
+## 1. Set up Firebase (about 10 minutes, one time)
+
+1. Go to https://console.firebase.google.com, then **Add project**. Analytics can be off.
+2. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable**.
+3. **Build → Realtime Database → Create database**. Pick a location near you and start in **locked mode**.
+4. In the database, open the **Rules** tab, paste the contents of `database.rules.json`, then **Publish**.
+5. **Project settings (gear) → Your apps → Web (`</>`)**. Register an app (no hosting needed) and copy the `firebaseConfig` values into `firebase-config.js`. Make sure `databaseURL` is included; it's shown on the Realtime Database page.
+6. After you publish the site (step 2 below), go to **Authentication → Settings → Authorized domains** and add `YOUR-USERNAME.github.io`.
+
+The values in `firebase-config.js` are meant to be public. The rules are what protect the game: each player can read only their own card.
+
+## 2. Publish on GitHub Pages
+
+1. Create a new repository on GitHub, for example `game-night`.
+2. Push this `games` folder's contents to it:
+   ```
+   git init
+   git add .
+   git commit -m "Game Night"
+   git branch -M main
+   git remote add origin https://github.com/YOUR-USERNAME/game-night.git
+   git push -u origin main
+   ```
+3. In the repo, open **Settings → Pages**, set Source to **Deploy from a branch** with branch `main` and folder `/ (root)`, then **Save**.
+4. After a minute the game is live at `https://YOUR-USERNAME.github.io/game-night/`.
+
+## Run it on your PC
+
+```
+python -m http.server 5500
+```
+Then open http://localhost:5500. `localhost` is already an authorized Firebase domain. To test multiplayer alone, open 4 browser windows (use private windows so each one gets its own player).
+
+## How a game goes
+
+1. The host taps **Create a room** and shares the code or invite link.
+2. With 4 or more players online, the host taps **Deal the cards**.
+3. Each player presses and holds their card to see their role. The card hides again when they let go.
+4. Everyone sees who the Police is. The Police picks a suspect and taps **Arrest**.
+5. Scores update: correct guess means Police +500 and Thief 0. Wrong guess means Police 0, Thief +500, and the Thief steals 10% of every other player's total.
+6. The host chooses **Next round** or **End game**. When the game ends, the top score wins.
+
+## Known limits
+
+- The host's phone does the scoring. If the host closes the app mid-round, the round waits until they come back.
+- The host could technically peek at everyone's cards using browser developer tools. Fixing that needs Firebase Cloud Functions, which is on the paid plan.
+- Old rooms stay in the database. That's harmless at this size; you can delete `rooms` in the Firebase console now and then.
+
+## Adding another game
+
+Add an entry to `games` in `game.js` with its own `deal` and `resolve` functions, then add its screens in `app.js`.
