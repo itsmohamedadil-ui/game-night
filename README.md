@@ -12,6 +12,7 @@ Games: **Police & Thief** and **Name Place Animal Thing**.
 |---|---|
 | `index.html`, `style.css`, `app.js` | The app (screens, Firebase sync) |
 | `game.js` | Rules and points. Change role points, `CATCH_POINTS` or `STEAL_PCT` here |
+| `avatars.js` | The 16 player avatars, drawn as SVG |
 | `firebase-config.js` | Your Firebase keys go here |
 | `database.rules.json` | Security rules. After changing them run `firebase deploy --only database` |
 | `test.mjs` | Rules check: `node test.mjs` |

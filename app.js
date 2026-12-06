@@ -2,10 +2,11 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getDatabase, ref, get, set, update, onValue, onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { firebaseConfig } from './firebase-config.js';
+import { AVATAR_IDS, installAvatars, avatarSvg } from './avatars.js';
 import { games, ROLES, STEAL_PCT, CATCH_POINTS, NPAT_CATEGORIES, NPAT_SECONDS, normalize, isValid } from './game.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O, easy to read aloud
-const AVATARS = ['🦁', '🐯', '🐼', '🐨', '🐸', '🐵', '🦊', '🐻', '🐰', '🐶', '🐱', '🦄', '🐧', '🐙', '🦉', '🐢'];
+const AVATARS = AVATAR_IDS;
 const CAT_LABEL = { name: 'Name', place: 'Place', animal: 'Animal', thing: 'Thing' };
 const configured = !Object.values(firebaseConfig).includes('PASTE_ME');
 
@@ -36,7 +37,12 @@ const myAvatar = () => {
   if (!AVATARS.includes(a)) localStorage.setItem('gn:avatar', a = AVATARS[Math.floor(Math.random() * AVATARS.length)]);
   return a;
 };
-const av = uid => `<span class="av" aria-hidden="true">${esc(state.players[uid]?.avatar || '🙂')}</span>`;
+// Players without a valid avatar (or from an older version) get a steady one picked from their id.
+const avatarOf = uid => {
+  const a = state.players[uid]?.avatar;
+  return AVATARS.includes(a) ? a : AVATARS[[...String(uid)].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATARS.length];
+};
+const av = uid => `<span class="av">${avatarSvg(avatarOf(uid))}</span>`;
 const me = name => ({ name, avatar: myAvatar() });
 
 function toast(msg) {
@@ -94,7 +100,7 @@ function viewHome() {
     <fieldset class="avatars">
       <legend class="field__label">Your avatar</legend>
       <div class="avatars__grid" role="radiogroup" aria-label="Avatar">
-        ${AVATARS.map(a => `<button type="button" class="avatar ${a === myAvatar() ? 'is-on' : ''}" role="radio" aria-checked="${a === myAvatar()}" data-action="avatar" data-av="${a}">${a}</button>`).join('')}
+        ${AVATARS.map(a => `<button type="button" class="avatar ${a === myAvatar() ? 'is-on' : ''}" role="radio" aria-checked="${a === myAvatar()}" aria-label="Avatar ${AVATARS.indexOf(a) + 1}" data-action="avatar" data-av="${a}">${avatarSvg(a)}</button>`).join('')}
       </div>
     </fieldset>
 
@@ -861,6 +867,7 @@ app.addEventListener('contextmenu', e => { if (chitOf(e)) e.preventDefault(); })
 // ---------- boot ----------
 if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') window.__gn = { state, render };
 
+installAvatars();
 if (!configured) {
   state.ready = true;
   render();
