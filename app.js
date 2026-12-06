@@ -287,10 +287,11 @@ function viewEnded() {
   const second = rows.find(r => r.s < top)?.s ?? top;
   const winners = rows.filter(r => r.s === top).map(r => esc(nameOf(r.u)));
   // Same seed for this game on every phone, different next game.
+  const used = new Set();
   const lines = rows.map(r => ({ ...r, rank: rows.findIndex(x => x.s === r.s) + 1 })).map(r => ({
     ...r,
     ...roast({ name: nameOf(r.u), score: r.s, rank: r.rank, players: rows.length, lead: top - second,
-      tiedTop: winners.length > 1, bottom: rows.length > 1 && r.s === low && low < top }, seeded(`${state.code}:${state.meta.round}:${state.meta.createdAt}:${r.u}`)),
+      tiedTop: winners.length > 1, bottom: rows.length > 1 && r.s === low && low < top }, seeded(`${state.code}:${state.meta.round}:${state.meta.createdAt}:${r.u}`), used),
   }));
   const mine = lines.find(l => l.u === state.uid);
   return `

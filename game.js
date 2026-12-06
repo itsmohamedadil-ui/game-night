@@ -145,15 +145,70 @@ const ROASTS = {
   ],
 };
 
+// Openers state the result; closers add the jab. Every opener pairs with every closer of its side,
+// which gives well over a thousand different lines on top of the whole lines above.
+const OPENERS = {
+  champion: ['{name} takes the crown.', '{name} wins the whole thing.', 'Champion of the night: {name}.', '{name} finishes on top with {score} points.',
+    '{name} beat everyone. Everyone.', 'First place goes to {name}.', '{name} has won Game Night.', 'Gold medal for {name}.',
+    '{name} is your winner, sadly.', 'Nobody could stop {name} tonight.', '{name} wins, and it wasn’t even close.', 'The table bows to {name}.'],
+  closeWin: ['{name} wins by a whisker.', 'A photo finish, and {name} just edges it.', '{name} sneaks the win.', '{name} wins by the width of a chapati.',
+    '{name} scrapes first place.', 'Victory for {name}, barely.', '{name} squeaks over the line.', '{name} wins by a hair. A very thin hair.'],
+  tiedTop: ['{name} shares the crown.', '{name} ties for first.', 'Joint winner: {name}.', '{name} is co-champion tonight.',
+    '{name} won, but so did someone else.', 'A tie at the top, and {name} is in it.', '{name} splits the trophy.', '{name} ends level at the top.'],
+  second: ['{name} comes second.', 'Runner-up: {name}.', 'Silver for {name}.', '{name} finishes just behind the winner.',
+    '{name} was one good round from glory.', 'Second place for {name}.', '{name} is the best of the losers.', '{name} nearly did it.',
+    'So close, {name}.', '{name} takes the silver.'],
+  middle: ['{name} finishes in the middle.', '{name} lands somewhere in the pack.', 'Mid-table for {name}.', '{name} was neither good nor bad tonight.',
+    '{name} ends up exactly average.', '{name} finishes safely in the middle.', '{name} blended in perfectly.', '{name} was there. Probably.',
+    '{name} takes a comfortable middle spot.', '{name} finishes with {score} points, which is technically a number.'],
+  last: ['{name} finishes last.', 'Bottom of the table: {name}.', '{name} brings up the rear.', 'Last place goes to {name}.',
+    '{name} held the table up from below.', '{name} came last with {score} points.', 'Somebody had to lose, and {name} volunteered.', '{name} finished dead last.',
+    'The wooden spoon goes to {name}.', '{name} is officially the underdog.', '{name} lost. Gracefully? No.', 'Last place for {name}. Again?'],
+  zero: ['{name} scored {score}.', '{name} finishes with a big fat {score}.', '{score} points for {name}.', '{name} managed exactly {score} points.',
+    'The scoreboard says {score} for {name}.', '{name} ended the night on {score}.', '{name} scored {score}, impressively.', '{name}: {score} points, zero shame.',
+    '{name} kept their score perfectly clean at {score}.', 'Final total for {name}: {score}.'],
+};
+const CLOSERS = {
+  win: ['Please clap, or they will remind you for a week.', 'Expect to hear about this at every family dinner.', 'Someone check their phone for hacks.',
+    'They will now be unbearable until next time.', 'Their head is officially too big for the doorway.', 'The trophy is imaginary, but the bragging is real.',
+    'Losers do the dishes tonight.', 'Nobody tell them it’s just a phone game.', 'They are already planning the victory speech.',
+    'Suspiciously good. We are investigating.', 'Their ego just needed a bigger chair.', 'Enjoy it, it will not happen again.',
+    'Mostly luck, but we will let them have it.', 'They played like they practised in the mirror.', 'Bow down, or at least nod politely.',
+    'They will frame a screenshot of this.', 'The rest of you should be ashamed.', 'Their prize is everyone quietly resenting them.',
+    'Group chat announcement incoming in 3, 2, 1.', 'Next game, they play with one hand.', 'Legends say they are still celebrating.',
+    'Victory dance permitted for ten seconds only.', 'They peaked tonight. It’s all downhill from here.', 'Remember this moment. They certainly will.',
+    'Somebody fetch them a crown made of napkins.'],
+  lose: ['Your mum still thinks you won.', 'Better luck next time. Much better.', 'At least the snacks were good.', 'Strong effort, weak results.',
+    'The phone was on, we checked.', 'Have you considered reading the rules?', 'Participation trophy is in the post.', 'There is always next game night.',
+    'You made everyone else feel smart. Thank you for your service.', 'Bold strategy. It did not work.', 'Maybe try playing with your eyes open.',
+    'History will forget this. We won’t.', 'Somewhere, a goldfish did better.', 'Don’t worry, it’s only your pride.', 'Blame the phone. Everyone does.',
+    'Even the Thief feels sorry for you.', 'You were robbed. Probably by yourself.', 'Practice makes perfect. Please practise.',
+    'We admire the confidence, not the score.', 'Grandma would have done better. With her glasses off.', 'Retire with dignity while you still can.',
+    'Next time, try trying.', 'It’s not about winning. Keep telling yourself that.', 'A brave performance by someone who wasn’t really there.',
+    'The leaderboard has spoken, and it’s laughing.'],
+};
+const SIDE = { champion: 'win', closeWin: 'win', tiedTop: 'win', second: 'lose', middle: 'lose', last: 'lose', zero: 'lose' };
+export const roastCount = () => Object.entries(OPENERS).reduce((n, [k, o]) => n + o.length * CLOSERS[SIDE[k]].length + ROASTS[k].length, 0);
+
 // rank is 1-based with ties sharing a rank. lead = top score minus second-best score. bottom = shares the lowest score.
-export function roast({ name, score, rank, players, lead = 0, tiedTop = false, bottom = false }, rand = Math.random) {
+// used: closers already shown on this screen, so two players don't get the same jab.
+export function roast({ name, score, rank, players, lead = 0, tiedTop = false, bottom = false }, rand = Math.random, used = new Set()) {
   let kind = 'middle';
   if (players > 1 && score <= 0) kind = 'zero';
   else if (rank === 1) kind = tiedTop ? 'tiedTop' : players > 1 && lead <= Math.max(1, score * 0.1) ? 'closeWin' : 'champion';
   else if (bottom) kind = 'last';
   else if (rank === 2) kind = 'second';
-  const list = ROASTS[kind];
-  return { kind, text: list[Math.floor(rand() * list.length)].replaceAll('{name}', name).replaceAll('{score}', Number(score).toLocaleString()) };
+  const pick = list => list[Math.floor(rand() * list.length)];
+  let line;
+  if (rand() < 0.15) line = pick(ROASTS[kind]);
+  else {
+    const closers = CLOSERS[SIDE[kind]];
+    let c = Math.floor(rand() * closers.length);
+    for (let n = 0; n < closers.length && used.has(closers[c]); n++) c = (c + 1) % closers.length;
+    used.add(closers[c]);
+    line = `${pick(OPENERS[kind])} ${closers[c]}`;
+  }
+  return { kind, text: line.replaceAll('{name}', name).replaceAll('{score}', Number(score).toLocaleString()) };
 }
 
 // Small seeded random so every re-render (and every phone) shows the same roast for a game.

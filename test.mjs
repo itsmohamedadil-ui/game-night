@@ -1,6 +1,6 @@
 // Run: node test.mjs
 import assert from 'node:assert/strict';
-import { deal, resolve, rolesFor, pickLetter, scoreNpat, roast, seeded } from './game.js';
+import { deal, resolve, rolesFor, pickLetter, scoreNpat, roast, seeded, roastCount } from './game.js';
 
 const count = (arr, r) => arr.filter(x => x === r).length;
 
@@ -73,4 +73,9 @@ assert.equal(roast({ name: 'Solo', score: 500, rank: 1, players: 1 }).kind, 'cha
 assert.match(roast({ name: 'Zaid', score: 0, rank: 4, players: 4, bottom: true }).text, /Zaid/);
 assert.equal(seeded('ABCD3u1')(), seeded('ABCD3u1')()); // same game, same line on every phone
 
-console.log('all game checks passed');
+assert.ok(roastCount() >= 1000, 'at least 1000 roasts');
+const usedJabs = new Set(), lines = [1, 2, 3, 4].map(i => roast({ name: 'P' + i, score: 100, rank: 3, players: 6 }, () => 0.5, usedJabs).text);
+assert.equal(new Set(lines).size, 4); // same random draw, still no repeated jab on one screen
+assert.ok(!lines.some(l => l.includes('{')));
+
+console.log('all game checks passed, roasts:', roastCount());
