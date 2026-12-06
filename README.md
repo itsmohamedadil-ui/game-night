@@ -72,6 +72,10 @@ Then open http://localhost:5500. `localhost` is already an authorized Firebase d
 
 In the room lobby the host sees both game tiles and can pick either one. After any round, **Play a different game** goes back to the lobby. Scores carry over, so the leaderboard covers the whole night.
 
+## End of the night
+
+When the host ends the game, everyone gets a cheeky one-line verdict that fits their final place: winner, close win, tie, runner-up, middle, last, or zero points. The lines change every game, and everyone's phone shows the same ones. Edit them in `ROASTS` in `game.js`.
+
 ## Known limits
 
 - The host's phone does the scoring. If the host closes the app mid-round, the round waits until they come back.

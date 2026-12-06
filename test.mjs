@@ -1,6 +1,6 @@
 // Run: node test.mjs
 import assert from 'node:assert/strict';
-import { deal, resolve, rolesFor, pickLetter, scoreNpat } from './game.js';
+import { deal, resolve, rolesFor, pickLetter, scoreNpat, roast, seeded } from './game.js';
 
 const count = (arr, r) => arr.filter(x => x === r).length;
 
@@ -59,5 +59,18 @@ assert.equal(n.detail.p3.thing, 0);
 assert.equal(n.detail.p1.thing, 10);
 // A missing player scores 0 everywhere.
 assert.deepEqual(scoreNpat({}, 'B', {}, ['x']).points, { x: 0 });
+
+// ---------- Roasts ----------
+const k = o => roast({ name: 'Zaid', players: 4, ...o }).kind;
+assert.equal(k({ score: 3000, rank: 1, lead: 1500 }), 'champion');
+assert.equal(k({ score: 3000, rank: 1, lead: 100 }), 'closeWin');
+assert.equal(k({ score: 3000, rank: 1, tiedTop: true }), 'tiedTop');
+assert.equal(k({ score: 2000, rank: 2 }), 'second');
+assert.equal(k({ score: 1500, rank: 3 }), 'middle');
+assert.equal(k({ score: 900, rank: 4, bottom: true }), 'last');
+assert.equal(k({ score: 0, rank: 4, bottom: true }), 'zero');
+assert.equal(roast({ name: 'Solo', score: 500, rank: 1, players: 1 }).kind, 'champion');
+assert.match(roast({ name: 'Zaid', score: 0, rank: 4, players: 4, bottom: true }).text, /Zaid/);
+assert.equal(seeded('ABCD3u1')(), seeded('ABCD3u1')()); // same game, same line on every phone
 
 console.log('all game checks passed');

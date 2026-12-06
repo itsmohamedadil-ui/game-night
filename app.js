@@ -3,7 +3,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gsta
 import { getDatabase, ref, get, set, update, onValue, onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { firebaseConfig } from './firebase-config.js';
 import { AVATAR_IDS, installAvatars, avatarSvg } from './avatars.js';
-import { games, ROLES, STEAL_PCT, CATCH_POINTS, NPAT_CATEGORIES, NPAT_SECONDS, normalize, isValid } from './game.js';
+import { roast, seeded, games, ROLES, STEAL_PCT, CATCH_POINTS, NPAT_CATEGORIES, NPAT_SECONDS, normalize, isValid } from './game.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O, easy to read aloud
 const AVATARS = AVATAR_IDS;
@@ -283,7 +283,16 @@ function viewResult() {
 function viewEnded() {
   const rows = Object.keys(state.players).map(u => ({ u, s: state.scores[u] || 0 })).sort((a, b) => b.s - a.s);
   const top = rows[0]?.s ?? 0;
+  const low = rows.at(-1)?.s ?? 0;
+  const second = rows.find(r => r.s < top)?.s ?? top;
   const winners = rows.filter(r => r.s === top).map(r => esc(nameOf(r.u)));
+  // Same seed for this game on every phone, different next game.
+  const lines = rows.map(r => ({ ...r, rank: rows.findIndex(x => x.s === r.s) + 1 })).map(r => ({
+    ...r,
+    ...roast({ name: nameOf(r.u), score: r.s, rank: r.rank, players: rows.length, lead: top - second,
+      tiedTop: winners.length > 1, bottom: rows.length > 1 && r.s === low && low < top }, seeded(`${state.code}:${state.meta.round}:${state.meta.createdAt}:${r.u}`)),
+  }));
+  const mine = lines.find(l => l.u === state.uid);
   return `
   ${roomBar()}
   <section class="final">
@@ -292,7 +301,21 @@ function viewEnded() {
     <h2 class="final__title">${winners.join(' &amp; ')} ${winners.length > 1 ? 'win' : 'wins'}!</h2>
     <p class="final__score">${fmt(top)} points</p>
   </section>
-  ${leaderboard()}
+  ${mine ? `<figure class="roast roast--${mine.kind}">
+    ${av(mine.u)}
+    <figcaption><span class="roast__label">The verdict on you</span><span class="roast__text">${esc(mine.text)}</span></figcaption>
+  </figure>` : ''}
+  <section class="board" aria-labelledby="board-h">
+    <h3 id="board-h">Final standings</h3>
+    <ol class="board__list">
+      ${lines.map(l => `<li class="board__row board__row--roast ${l.s === top && top > 0 ? 'is-top' : ''} ${l.u === state.uid ? 'is-me' : ''}">
+        <span class="board__rank">${l.rank}</span>
+        <span class="board__name">${av(l.u)}${esc(nameOf(l.u))}${l.u === state.uid ? ' <small>(you)</small>' : ''}</span>
+        <span class="board__score">${fmt(l.s)}</span>
+        <span class="board__roast">${esc(l.text)}</span>
+      </li>`).join('')}
+    </ol>
+  </section>
   <div class="actions"><button class="btn btn--accent" data-action="leave">Play again</button></div>`;
 }
 

@@ -98,6 +98,74 @@ export function scoreNpat(answers, letter, vetoes = {}, uids = Object.keys(answe
   return { points, detail };
 }
 
+// ---------- End-of-game roasts ----------
+const ROASTS = {
+  champion: [
+    '{name} wins. Please clap, or they will remind you about it for a week.',
+    'Crown secured. {name} will now be unbearable until the next game night.',
+    '{name} came, saw and took everyone’s points. Rude, but impressive.',
+    'Congratulations {name}. Your prize is everyone else quietly hating you.',
+    '{name} played like they practised alone in the bathroom mirror. Suspicious.',
+    'All hail {name}, ruler of a phone game in the living room.',
+  ],
+  closeWin: [
+    '{name} wins by a whisker. Enjoy it, it was mostly luck.',
+    'Victory for {name}! By a margin so small it needs a microscope.',
+    '{name} wins, and the runner-up will be asking for a recount.',
+  ],
+  tiedTop: [
+    'A tie at the top. Nobody won, everybody is annoyed. Perfect family game.',
+    '{name} shares the crown. Like sharing dessert: technically fair, emotionally painful.',
+    '{name} tied for first. Decide the real winner with a staring contest.',
+  ],
+  second: [
+    '{name} came second. First loser, but with excellent posture.',
+    'So close, {name}. The silver medal tastes like disappointment, doesn’t it?',
+    '{name}: almost brilliant. "Almost" doing a lot of work there.',
+    'Second place, {name}. Your mum still thinks you won.',
+  ],
+  middle: [
+    '{name} finished comfortably in the middle. Just like in school.',
+    'Not first, not last. {name} has mastered the art of being forgettable.',
+    '{name} played it safe. So safe nobody noticed you were playing.',
+    '{name}: a solid performance, if the goal was "participate".',
+  ],
+  last: [
+    '{name} finished last, but with confidence. That counts for nothing.',
+    'Last place, {name}. Someone had to make the others feel good.',
+    '{name} is the reason the rest of the table feels smart tonight. Thank you for your service.',
+    'Bottom of the table, {name}. Next time try reading the rules.',
+    '{name}: last place, first place in our hearts. Just kidding, last place.',
+  ],
+  zero: [
+    '{name} scored {score}. Impressive commitment to doing absolutely nothing.',
+    'With {score} points, {name} was basically a very loud spectator.',
+    '{name} scored {score}. The phone was on, we checked.',
+    '{score} points, {name}. Bold strategy. It did not work.',
+  ],
+};
+
+// rank is 1-based with ties sharing a rank. lead = top score minus second-best score. bottom = shares the lowest score.
+export function roast({ name, score, rank, players, lead = 0, tiedTop = false, bottom = false }, rand = Math.random) {
+  let kind = 'middle';
+  if (players > 1 && score <= 0) kind = 'zero';
+  else if (rank === 1) kind = tiedTop ? 'tiedTop' : players > 1 && lead <= Math.max(1, score * 0.1) ? 'closeWin' : 'champion';
+  else if (bottom) kind = 'last';
+  else if (rank === 2) kind = 'second';
+  const list = ROASTS[kind];
+  return { kind, text: list[Math.floor(rand() * list.length)].replaceAll('{name}', name).replaceAll('{score}', Number(score).toLocaleString()) };
+}
+
+// Small seeded random so every re-render (and every phone) shows the same roast for a game.
+export function seeded(str) {
+  let h = 1779033703;
+  for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 3432918353), h = h << 13 | h >>> 19;
+  return () => {
+    h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
 export const games = {
   policeThief: { name: 'Police & Thief', minPlayers: MIN_PLAYERS, deal, resolve },
   npat: { name: 'Name Place Animal Thing', minPlayers: 2, categories: NPAT_CATEGORIES, seconds: NPAT_SECONDS, pickLetter, score: scoreNpat },
