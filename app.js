@@ -2,22 +2,26 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getDatabase, ref, get, set, update, onValue, onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { firebaseConfig } from './firebase-config.js';
-import { games, ROLES, MIN_PLAYERS, STEAL_PCT, CATCH_POINTS } from './game.js';
+import { games, ROLES, STEAL_PCT, CATCH_POINTS, NPAT_CATEGORIES, NPAT_SECONDS, normalize, isValid } from './game.js';
 
-const GAME = 'policeThief';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O, easy to read aloud
+const CAT_LABEL = { name: 'Name', place: 'Place', animal: 'Animal', thing: 'Thing' };
 const configured = !Object.values(firebaseConfig).includes('PASTE_ME');
 
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
 
 const state = {
-  ready: false, uid: null, code: null,
+  ready: false, uid: null, code: null, offset: 0,
   meta: null, players: {}, presence: {}, scores: {}, pub: null, myRole: null,
   selected: null, busy: false,
+  pick: localStorage.getItem('gn:game') || 'policeThief', codeDraft: '',
+  myAnswers: null, answers: {}, vetoes: {}, done: {}, draft: { round: null, values: {} },
 };
 
-let db, unsubs = [], hostRoles = null, resolving = false;
+let db, unsubs = [], answerUnsubs = [], hostRoles = null, resolving = false;
+const gameId = () => state.meta?.gameId || 'policeThief';
+const serverNow = () => Date.now() + state.offset;
 
 // ---------- helpers ----------
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,14 +75,6 @@ function viewHome() {
     <p class="mast__sub">Party games for the whole family. One phone each.</p>
   </header>
 
-  <section class="feature" aria-labelledby="pt-h">
-    <div class="fan" aria-hidden="true">
-      ${['minister', 'queen', 'king', 'police', 'thief'].map(r => card(r, { size: 'md', label: false })).join('')}
-    </div>
-    <h2 id="pt-h" class="feature__title">Police &amp; Thief</h2>
-    <p class="feature__lede">Everyone draws a secret card. The Police has one guess to find the Thief.</p>
-  </section>
-
   ${configured ? '' : `<p class="notice">This copy isn't connected to Firebase yet. Follow the README to add your config, then reload.</p>`}
 
   <form class="panel" data-form="home" novalidate>
@@ -86,36 +82,65 @@ function viewHome() {
       <span class="field__label">Your name</span>
       <input name="name" maxlength="20" autocomplete="nickname" required value="${esc(savedName())}" placeholder="e.g. Ammi, Zaid, Uncle Rafi">
     </label>
-    <button class="btn btn--accent" data-action="create" ${configured ? '' : 'disabled'}>Create a room</button>
+
+    <fieldset class="picker">
+      <legend class="field__label">Pick a game</legend>
+      ${gameTile('policeThief', `${card('police', { size: 'md', label: false })}${card('thief', { size: 'md', label: false })}`,
+        'Secret cards. The Police gets one guess to catch the Thief.', '4+ players')}
+      ${gameTile('npat', `<span class="letter-tile letter-tile--md">B</span>`,
+        'A random letter, 60 seconds, four words. Be quick, be original.', '2+ players')}
+    </fieldset>
+
+    <button class="btn btn--accent" data-action="create" ${configured ? '' : 'disabled'}>Create a ${esc(games[state.pick].name)} room</button>
     <div class="or"><span>or join a friend</span></div>
     <div class="join">
       <label class="field field--code">
         <span class="field__label">Room code</span>
-        <input name="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" inputmode="text" value="${esc(invite)}" placeholder="ABCD">
+        <input name="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" inputmode="text" value="${esc(state.codeDraft || invite)}" placeholder="ABCD">
       </label>
       <button class="btn btn--ghost" data-action="join" ${configured ? '' : 'disabled'}>Join</button>
     </div>
   </form>
 
+  ${state.pick === 'npat' ? `
   <details class="rules">
-    <summary>How scoring works</summary>
+    <summary>How Name Place Animal Thing works</summary>
+    <ul class="rules__list rules__list--plain">
+      <li>A random letter appears. Write a <b>name</b>, a <b>place</b>, an <b>animal</b> and a <b>thing</b> starting with it.</li>
+      <li>You have ${NPAT_SECONDS} seconds. Nobody sees your answers until time's up.</li>
+      <li><b>10</b> for an answer nobody else wrote, <b>5</b> if someone wrote the same, <b>0</b> if blank or the wrong letter.</li>
+      <li>Think an answer is made up? Veto it. If more than half the other players agree, it scores 0.</li>
+    </ul>
+  </details>` : `
+  <details class="rules">
+    <summary>How Police &amp; Thief works</summary>
     <ul class="rules__list">
       ${['king', 'queen', 'minister', 'soldier'].map(r => `<li>${card(r, { label: false })}<span><b>${ROLES[r].name}</b> gets ${fmt(ROLES[r].points)}</span></li>`).join('')}
       <li>${card('police', { label: false })}<span><b>Police</b> gets ${fmt(CATCH_POINTS)} for catching the Thief, nothing if wrong</span></li>
       <li>${card('thief', { label: false })}<span><b>Thief</b> gets ${fmt(CATCH_POINTS)} for escaping <em>and steals ${STEAL_PCT}% of everyone's score</em></span></li>
     </ul>
     <p class="rules__note">4 players: King, Queen, Police, Thief. 5th adds the Minister, then Soldiers. Highest total when you end the game wins.</p>
-  </details>`;
+  </details>`}`;
+}
+
+function gameTile(id, art, lede, players) {
+  const on = state.pick === id;
+  return `<button type="button" class="game ${on ? 'is-on' : ''}" role="radio" aria-checked="${on}" data-action="choose" data-game="${id}">
+    <span class="game__art" aria-hidden="true">${art}</span>
+    <span class="game__text"><span class="game__name">${esc(games[id].name)}</span><span class="game__lede">${lede}</span><span class="game__meta">${players}</span></span>
+  </button>`;
 }
 
 function viewLobby() {
   const uids = Object.keys(state.players);
   const online = uids.filter(u => state.presence[u]);
-  const need = Math.max(0, MIN_PLAYERS - online.length);
+  const need = Math.max(0, games[gameId()].minPlayers - online.length);
   const hasScores = Object.keys(state.scores).length > 0;
+  const startLabel = gameId() === 'npat' ? 'Start the first round' : 'Deal the cards';
   return `
   ${roomBar()}
   <section class="lobby">
+    <p class="lobby__game">${esc(games[gameId()].name)}</p>
     <p class="lobby__label">Room code</p>
     <p class="code" aria-label="Room code ${state.code.split('').join(' ')}">${state.code.split('').map(c => `<span>${c}</span>`).join('')}</p>
     <button class="btn btn--ghost btn--sm" data-action="share"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg>Share invite</button>
@@ -133,9 +158,9 @@ function viewLobby() {
       </li>`).join('')}
     </ul>
     ${isHost()
-      ? `<button class="btn btn--accent" data-action="start" ${need ? 'disabled' : ''}>Deal the cards</button>
-         <p class="hint">${need ? `Waiting for ${need} more ${need === 1 ? 'player' : 'players'}. Share the code!` : 'Everyone here? Deal when ready.'}</p>`
-      : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to deal the cards…</p>`}
+      ? `<button class="btn btn--accent" data-action="start" ${need ? 'disabled' : ''}>${startLabel}</button>
+         <p class="hint">${need ? `Waiting for ${need} more ${need === 1 ? 'player' : 'players'}. Share the code!` : 'Everyone here? Start when ready.'}</p>`
+      : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to start…</p>`}
   </section>
   ${hasScores ? leaderboard() : ''}`;
 }
@@ -244,6 +269,117 @@ function viewEnded() {
   <div class="actions"><button class="btn btn--accent" data-action="leave">Play again</button></div>`;
 }
 
+// ---------- Name Place Animal Thing screens ----------
+function viewWriting() {
+  const pub = state.pub || {};
+  const inRound = (pub.players || []).includes(state.uid);
+  const values = state.draft.round === pub.round ? state.draft.values : myAnswersNow();
+  return `
+  ${roomBar()}
+  <section class="npat">
+    <p class="round__no">Round ${state.meta.round}</p>
+    <div class="letter-stage"><span class="letter-tile letter-tile--lg" data-letter>${esc(pub.letter)}</span></div>
+    <div class="timer" data-timer>
+      <span class="timer__track"><span class="timer__fill" data-timer-fill></span></span>
+      <span class="timer__num" data-timer-num>${NPAT_SECONDS}</span>
+    </div>
+    ${inRound ? `
+    <form class="answers" data-round="${pub.round}" autocomplete="off" novalidate>
+      ${NPAT_CATEGORIES.map((c, i) => `<label class="field field--answer">
+        <span class="field__label">${CAT_LABEL[c]}</span>
+        <input name="${c}" data-answer maxlength="40" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false"
+          enterkeyhint="${i < NPAT_CATEGORIES.length - 1 ? 'next' : 'done'}" value="${esc(values[c] || '')}" placeholder="${esc(pub.letter)}…">
+      </label>`).join('')}
+    </form>
+    <button class="btn btn--accent" data-action="done" data-done-btn>I'm done</button>
+    <p class="hint" data-done-count></p>
+    <p class="hint" data-save-hint>Answers save as you type. Nobody sees them until time's up.</p>`
+    : `<p class="hint">This round started before you joined. You'll play from the next one.</p>`}
+  </section>`;
+}
+
+function answerStatus(uid, cat) {
+  const pub = state.pub || {};
+  const a = state.answers[uid]?.[cat] || '';
+  const others = (pub.players || []).length - 1;
+  const need = Math.floor(others / 2) + 1;
+  const votes = Object.keys(state.vetoes[cat]?.[uid] || {}).filter(v => v !== uid).length;
+  let why = '';
+  if (!normalize(a)) why = 'Blank';
+  else if (!isValid(a, pub.letter)) why = normalize(a)[0] === pub.letter.toLowerCase() ? 'Too short' : 'Wrong letter';
+  else if (votes >= need) why = 'Vetoed';
+  return { a, why, votes, need };
+}
+
+function viewScoring() {
+  const pub = state.pub || {};
+  const uids = pub.players || [];
+  return `
+  ${roomBar()}
+  <section class="npat">
+    <div class="npat__head">
+      <span class="letter-tile letter-tile--sm">${esc(pub.letter)}</span>
+      <div><p class="round__no">Round ${state.meta.round}</p><h2 class="round__title">Time's up! Check the answers</h2></div>
+    </div>
+    <p class="hint">Tap <b>Veto</b> on any answer that doesn't count. It needs more than half of the other players.</p>
+    ${NPAT_CATEGORIES.map(c => `<section class="check" aria-label="${CAT_LABEL[c]}">
+      <h3 class="check__cat">${CAT_LABEL[c]}</h3>
+      <ul class="check__list">
+        ${uids.map(u => {
+          const s = answerStatus(u, c);
+          const mine = !!state.vetoes[c]?.[u]?.[state.uid];
+          const canVeto = u !== state.uid && isValid(s.a, pub.letter);
+          return `<li class="check__row ${s.why ? 'is-out' : ''}">
+            <span class="check__who">${esc(nameOf(u))}</span>
+            <span class="check__ans">${s.a ? esc(s.a) : '—'}</span>
+            ${canVeto
+              ? `<button class="veto ${mine ? 'is-on' : ''}" data-action="veto" data-cat="${c}" data-uid="${u}" aria-pressed="${mine}">${mine ? 'Vetoed' : 'Veto'}${s.votes ? ` ${s.votes}/${s.need}` : ''}</button>`
+              : `<span class="check__why">${s.why || (s.votes ? `${s.votes}/${s.need} vetoes` : '')}</span>`}
+          </li>`;
+        }).join('')}
+      </ul>
+    </section>`).join('')}
+    ${isHost()
+      ? `<button class="btn btn--accent" data-action="lock">Lock scores</button>`
+      : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to lock the scores…</p>`}
+  </section>`;
+}
+
+function viewNpatResult() {
+  const pub = state.pub || {};
+  const res = pub.result || {};
+  const uids = [...(pub.players || [])].sort((a, b) => (res.points?.[b] || 0) - (res.points?.[a] || 0));
+  const best = res.points?.[uids[0]] || 0;
+  const winners = uids.filter(u => (res.points?.[u] || 0) === best && best > 0).map(u => esc(nameOf(u)));
+  return `
+  ${roomBar()}
+  <section class="verdict is-npat">
+    <span class="letter-tile letter-tile--md">${esc(pub.letter)}</span>
+    <h2 class="verdict__title">${winners.length ? `${winners.join(' &amp; ')} ${winners.length > 1 ? 'top' : 'tops'} the round` : 'No points this round'}</h2>
+    <p class="verdict__text">Round ${state.meta.round} · letter ${esc(pub.letter)}</p>
+  </section>
+
+  <ul class="tally" aria-label="Round scores">
+    ${uids.map(u => `<li class="tally__item">
+      <div class="tally__top"><b>${esc(nameOf(u))}</b><span class="reveal__pts">+${fmt(res.points?.[u] || 0)}</span></div>
+      <div class="chips">
+        ${NPAT_CATEGORIES.map(c => {
+          const p = res.detail?.[u]?.[c] ?? 0;
+          const a = state.answers[u]?.[c] || '';
+          return `<span class="chip chip--${p}" title="${CAT_LABEL[c]}"><span class="chip__cat">${CAT_LABEL[c][0]}</span>${a ? esc(a) : '—'}<b>${p}</b></span>`;
+        }).join('')}
+      </div>
+    </li>`).join('')}
+  </ul>
+
+  ${leaderboard()}
+
+  ${isHost()
+    ? `<div class="actions"><button class="btn btn--accent" data-action="start">Next letter</button>
+       <button class="btn btn--ghost" data-action="end">End game</button></div>`
+    : `<p class="hint">Waiting for ${esc(nameOf(state.meta.hostUid))} to start the next round…</p>`}`;
+}
+
 function roomBar() {
   return `<header class="bar">
     <span class="bar__brand">Game Night</span>
@@ -257,19 +393,32 @@ function viewLoading() {
   return `<div class="loading" aria-label="Loading">${card('king', { size: 'md', label: false })}</div>`;
 }
 
+const VIEWS = {
+  policeThief: { lobby: viewLobby, guessing: viewRound, result: viewResult, ended: viewEnded },
+  npat: { lobby: viewLobby, writing: viewWriting, scoring: viewScoring, result: viewNpatResult, ended: viewEnded },
+};
+
 function render() {
+  const status = state.meta?.status;
+  // Don't rebuild the answer form while people are typing; the timer loop updates it.
+  if (state.code && status === 'writing' && app.querySelector(`form[data-round="${state.pub?.round}"]`)) {
+    const s = app.querySelector('[data-action="sound"]');
+    if (s) s.textContent = `Sound ${muted() ? 'off' : 'on'}`;
+    return;
+  }
   let html;
   if (!state.ready) html = viewLoading();
   else if (!state.code || !state.meta) html = state.code ? viewLoading() : viewHome();
-  else html = ({ lobby: viewLobby, guessing: viewRound, result: viewResult, ended: viewEnded })[state.meta.status]?.() ?? viewLoading();
-  const screen = state.code ? state.meta?.status : 'home';
+  else html = VIEWS[gameId()]?.[status]?.() ?? viewLoading();
+  const screen = state.code ? status : 'home';
   if (app.dataset.screen !== screen) {
     app.dataset.screen = screen || 'loading';
     window.scrollTo(0, 0);
   }
   app.innerHTML = html;
+  if (status === 'writing') spinLetter();
 
-  const res = state.meta?.status === 'result' && state.pub?.result;
+  const res = gameId() === 'policeThief' && status === 'result' && state.pub?.result;
   if (res && alarmedRound !== state.pub.round) {
     alarmedRound = state.pub.round;
     alarm(res.correct);
@@ -320,6 +469,113 @@ function alarm(caught) {
   osc.stop(t + 3.2);
 }
 
+function beep(freq, dur, type = 'sine', vol = 0.08) {
+  if (!audio || muted()) return;
+  const t = audio.currentTime, osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = type; osc.frequency.value = freq;
+  osc.connect(gain).connect(audio.destination);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+
+// ---------- Name Place Animal Thing: letter roulette, timer, saving ----------
+let spunRound = null, lastTick = null, timeUpRound = null, saveTimer = null, ending = false;
+
+function spinLetter() {
+  const pub = state.pub, tile = app.querySelector('[data-letter]');
+  if (!tile || spunRound === pub.round) return;
+  spunRound = pub.round;
+  // Only spin when the round just started (not after a refresh mid-round).
+  if (pub.endsAt - serverNow() < NPAT_SECONDS * 1000 - 1500 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const pool = 'ABCDEFGHIJKLMNOPRSTUVW';
+  let n = 0;
+  tile.classList.add('is-spinning');
+  const id = setInterval(() => {
+    tile.textContent = pool[Math.floor(Math.random() * pool.length)];
+    beep(500 + n * 25, 0.04, 'square', 0.03);
+    if (++n >= 14) {
+      clearInterval(id);
+      tile.textContent = pub.letter;
+      tile.classList.remove('is-spinning');
+      tile.classList.add('is-landed');
+      beep(880, 0.25, 'triangle', 0.1);
+      app.querySelector('[data-answer]')?.focus({ preventScroll: true });
+    }
+  }, 70);
+}
+
+// Saved answers carry their round, so last round's answers never pre-fill a new round.
+const myAnswersNow = () => {
+  const { round, ...v } = state.myAnswers || {};
+  return round === state.pub?.round ? v : {};
+};
+
+function saveAnswers() {
+  clearTimeout(saveTimer);
+  const pub = state.pub;
+  if (state.meta?.status !== 'writing' || state.draft.round !== pub?.round) return;
+  if (serverNow() > pub.endsAt + 2500) return;
+  return update(roomRef(`answers/${state.uid}`), { ...state.draft.values, round: pub.round })
+    .then(() => { const h = app.querySelector('[data-save-hint]'); if (h) h.textContent = 'Saved. Nobody sees your answers until time\'s up.'; })
+    .catch(() => {});
+}
+
+setInterval(() => {
+  if (gameId() !== 'npat' || state.meta?.status !== 'writing' || !state.pub?.endsAt) return;
+  const pub = state.pub;
+  const left = pub.endsAt - serverNow();
+  const secs = Math.max(0, Math.ceil(left / 1000));
+  const shown = Math.min(NPAT_SECONDS, secs);
+  const num = app.querySelector('[data-timer-num]');
+  if (num) {
+    num.textContent = shown;
+    app.querySelector('[data-timer-fill]').style.transform = `scaleX(${Math.max(0, Math.min(1, left / (NPAT_SECONDS * 1000)))})`;
+    app.querySelector('[data-timer]').classList.toggle('is-urgent', shown <= 10);
+  }
+  // "I'm done" button + who's finished. The form isn't re-rendered while writing, so update it here.
+  const active = (pub.players || []).filter(u => state.presence[u]);
+  const doneCount = active.filter(u => state.done[u]).length;
+  const meDone = !!state.done[state.uid];
+  const btn = app.querySelector('[data-done-btn]');
+  if (btn && left > 0) {
+    btn.textContent = meDone ? 'Wait, let me change something' : "I'm done";
+    btn.classList.toggle('btn--ghost', meDone);
+    btn.classList.toggle('btn--accent', !meDone);
+    app.querySelectorAll('[data-answer]').forEach(i => { i.disabled = meDone; });
+  }
+  const count = app.querySelector('[data-done-count]');
+  if (count) count.textContent = doneCount ? `${doneCount} of ${active.length} done. The round ends when everyone is.` : '';
+
+  if (shown <= 5 && shown > 0 && lastTick !== shown) { lastTick = shown; beep(1000, 0.06, 'square', 0.05); }
+  if (left <= 0 && timeUpRound !== pub.round) {
+    timeUpRound = pub.round;
+    saveAnswers();
+    app.querySelectorAll('[data-answer], [data-done-btn]').forEach(i => { i.disabled = true; });
+    beep(180, 0.7, 'sawtooth', 0.12);
+    navigator.vibrate?.(300);
+  }
+  // ponytail: host's phone ends the round; if the host is gone the round waits for them.
+  if (isHost() && (left < -2000 || (active.length && doneCount === active.length)) && !ending) {
+    ending = true;
+    update(roomRef(), { 'meta/status': 'scoring' }).catch(() => {}).finally(() => { ending = false; });
+  }
+}, 250);
+
+function watchAnswers(on) {
+  if (on && !answerUnsubs.length) {
+    const code = state.code;
+    answerUnsubs.push(
+      onValue(ref(db, `rooms/${code}/answers`), s => { state.answers = s.val() || {}; render(); }, () => {}),
+      onValue(ref(db, `rooms/${code}/vetoes`), s => { state.vetoes = s.val() || {}; render(); }, () => {}),
+    );
+  } else if (!on && answerUnsubs.length) {
+    answerUnsubs.forEach(u => u());
+    answerUnsubs = [];
+    state.answers = {}; state.vetoes = {};
+  }
+}
+
 // ---------- room lifecycle ----------
 function randomCode() {
   const a = new Uint32Array(4);
@@ -339,7 +595,7 @@ async function createRoom(name) {
     const code = randomCode();
     try {
       await update(ref(db, `rooms/${code}`), {
-        meta: { hostUid: state.uid, gameId: GAME, status: 'lobby', round: 0, createdAt: Date.now() },
+        meta: { hostUid: state.uid, gameId: state.pick, status: 'lobby', round: 0, createdAt: Date.now() },
         [`players/${state.uid}`]: { name },
       });
       return enterRoom(code);
@@ -375,9 +631,21 @@ function enterRoom(code) {
     onDisconnect(presRef).set(false);
     set(presRef, true);
   }));
+  unsubs.push(onValue(ref(db, '.info/serverTimeOffset'), s => { state.offset = s.val() || 0; }));
   sub(`rooms/${code}/meta`, v => {
     state.meta = v;
-    if (!v) { toast('That room no longer exists.'); leaveRoom(); }
+    if (!v) { toast('That room no longer exists.'); leaveRoom(); return; }
+    // Others' answers are only readable after writing ends, so listen only then.
+    watchAnswers(v.gameId === 'npat' && ['scoring', 'result', 'ended'].includes(v.status));
+  });
+  sub(`rooms/${code}/done`, v => { state.done = v || {}; });
+  sub(`rooms/${code}/answers/${state.uid}`, v => {
+    state.myAnswers = v;
+    // Fill a refreshed form once our saved answers arrive, without touching what's being typed.
+    const cur = myAnswersNow();
+    app.querySelectorAll('[data-answer]').forEach(i => {
+      if (!i.value && document.activeElement !== i && cur[i.name]) { i.value = cur[i.name]; if (state.draft.round === state.pub?.round) state.draft.values[i.name] = cur[i.name]; }
+    });
   });
   sub(`rooms/${code}/players`, v => { state.players = v || {}; });
   sub(`rooms/${code}/presence`, v => { state.presence = v || {}; });
@@ -394,7 +662,8 @@ function enterRoom(code) {
 function leaveListeners() {
   unsubs.forEach(u => u());
   unsubs = [];
-  Object.assign(state, { meta: null, players: {}, presence: {}, scores: {}, pub: null, myRole: null, selected: null });
+  watchAnswers(false);
+  Object.assign(state, { meta: null, players: {}, presence: {}, scores: {}, pub: null, myRole: null, selected: null, myAnswers: null });
   hostRoles = null;
 }
 
@@ -410,9 +679,26 @@ function leaveRoom() {
 // ---------- host-only actions ----------
 async function startRound() {
   const active = Object.keys(state.players).filter(u => state.presence[u]);
-  if (active.length < MIN_PLAYERS) return toast(`Need ${MIN_PLAYERS} players online to deal.`);
-  const roles = games[GAME].deal(active);
+  const min = games[gameId()].minPlayers;
+  if (active.length < min) return toast(`Need ${min} players online to start.`);
   const round = (state.meta.round || 0) + 1;
+
+  if (gameId() === 'npat') {
+    const used = state.pub?.used || [];
+    const letter = games.npat.pickLetter(used);
+    await update(roomRef(), {
+      answers: null,
+      vetoes: null,
+      done: null,
+      // +1.5s so the letter roulette doesn't eat into writing time
+      public: { round, letter, used: used.length >= 21 ? [letter] : [...used, letter], endsAt: serverNow() + NPAT_SECONDS * 1000 + 1500, players: active },
+      'meta/status': 'writing',
+      'meta/round': round,
+    });
+    return;
+  }
+
+  const roles = games.policeThief.deal(active);
   const policeUid = active.find(u => roles[u] === 'police');
   hostRoles = { round, roles };
   await update(roomRef(), {
@@ -434,7 +720,7 @@ async function hostMaybeResolve() {
       const snap = (await get(roomRef('secret'))).val() || {};
       roles = Object.fromEntries(Object.entries(snap).map(([u, v]) => [u, v.role]));
     }
-    const res = games[GAME].resolve(roles, pub.guessUid, state.scores);
+    const res = games.policeThief.resolve(roles, pub.guessUid, state.scores);
     const patch = {
       'public/result': { correct: res.correct, policeUid: res.policeUid, thiefUid: res.thiefUid, guessUid: res.guessUid, points: res.points, stolen: res.stolen },
       'public/roles': roles,
@@ -478,6 +764,31 @@ app.addEventListener('click', async e => {
     } else if (action === 'accuse') {
       state.busy = true; render();
       await set(roomRef('public/guessUid'), state.selected);
+    } else if (action === 'choose') {
+      localStorage.setItem('gn:name', form.name.value.trim());
+      state.codeDraft = form.code.value;
+      state.pick = btn.dataset.game;
+      localStorage.setItem('gn:game', state.pick);
+      render();
+    } else if (action === 'done') {
+      const meDone = !!state.done[state.uid];
+      btn.disabled = true;
+      if (!meDone) await saveAnswers(); // answers land before the "done" flag
+      await set(roomRef(`done/${state.uid}`), meDone ? null : true);
+      btn.disabled = false;
+    } else if (action === 'veto') {
+      const { cat, uid } = btn.dataset;
+      const mine = !!state.vetoes[cat]?.[uid]?.[state.uid];
+      await set(roomRef(`vetoes/${cat}/${uid}/${state.uid}`), mine ? null : true);
+    } else if (action === 'lock') {
+      if (state.meta?.status !== 'scoring') return;
+      btn.disabled = true;
+      const pub = state.pub;
+      const [a, v] = await Promise.all([get(roomRef('answers')), get(roomRef('vetoes'))]);
+      const res = games.npat.score(a.val() || {}, pub.letter, v.val() || {}, pub.players);
+      const patch = { 'public/result': res, 'meta/status': 'result' };
+      for (const u of pub.players) patch[`scores/${u}`] = (state.scores[u] || 0) + res.points[u];
+      await update(roomRef(), patch);
     } else if (action === 'end') {
       if (confirm('End the game and show the winner?')) await update(roomRef(), { 'meta/status': 'ended' });
     } else if (action === 'leave') {
@@ -494,9 +805,23 @@ app.addEventListener('click', async e => {
 app.addEventListener('submit', e => e.preventDefault());
 app.addEventListener('input', e => {
   if (e.target.name === 'code') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '');
+  if (e.target.matches('[data-answer]')) {
+    const round = state.pub?.round;
+    if (state.draft.round !== round) state.draft = { round, values: { ...myAnswersNow() } };
+    state.draft.values[e.target.name] = e.target.value;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveAnswers, 400);
+  }
 });
+app.addEventListener('focusout', e => { if (e.target.matches?.('[data-answer]')) saveAnswers(); });
 app.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.name === 'code') { e.preventDefault(); app.querySelector('[data-action="join"]')?.click(); }
+  if (e.key === 'Enter' && e.target.matches('[data-answer]')) {
+    e.preventDefault();
+    const inputs = [...app.querySelectorAll('[data-answer]')];
+    const next = inputs[inputs.indexOf(e.target) + 1];
+    next ? next.focus() : e.target.blur();
+  }
 });
 
 // Hold-to-peek: the card shows only while pressed, so neighbours on the sofa can't see it.

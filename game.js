@@ -62,7 +62,43 @@ export function resolve(roles, guessUid, scores = {}) {
   return { correct, policeUid, thiefUid, guessUid, points, totals, stolen };
 }
 
-// More games go here later, each with its own deal/resolve.
+// ---------- Name Place Animal Thing ----------
+export const NPAT_CATEGORIES = ['name', 'place', 'animal', 'thing'];
+export const NPAT_SECONDS = 60;
+const NPAT_LETTERS = 'ABCDEFGHIJKLMNOPRSTUVW'; // no Q, X, Y, Z
+
+export function pickLetter(used = [], rand = Math.random) {
+  let pool = [...NPAT_LETTERS].filter(l => !used.includes(l));
+  if (!pool.length) pool = [...NPAT_LETTERS];
+  return pool[Math.floor(rand() * pool.length)];
+}
+
+export const normalize = s => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+export const isValid = (ans, letter) => { const n = normalize(ans); return n.length > 1 && n[0] === letter.toLowerCase(); };
+
+// answers: { uid: {cat: text} }, vetoes: { cat: { targetUid: { voterUid: true } } }, uids: players in the round
+export function scoreNpat(answers, letter, vetoes = {}, uids = Object.keys(answers)) {
+  const detail = {}, points = {};
+  for (const u of uids) { detail[u] = {}; points[u] = 0; }
+  for (const cat of NPAT_CATEGORIES) {
+    const ok = {};
+    for (const u of uids) {
+      const votes = Object.keys(vetoes[cat]?.[u] || {}).filter(v => v !== u && uids.includes(v)).length;
+      const vetoed = votes > (uids.length - 1) / 2;
+      if (isValid(answers[u]?.[cat], letter) && !vetoed) ok[u] = normalize(answers[u][cat]);
+    }
+    const counts = {};
+    for (const n of Object.values(ok)) counts[n] = (counts[n] || 0) + 1;
+    for (const u of uids) {
+      const p = u in ok ? (counts[ok[u]] > 1 ? 5 : 10) : 0;
+      detail[u][cat] = p;
+      points[u] += p;
+    }
+  }
+  return { points, detail };
+}
+
 export const games = {
   policeThief: { name: 'Police & Thief', minPlayers: MIN_PLAYERS, deal, resolve },
+  npat: { name: 'Name Place Animal Thing', minPlayers: 2, categories: NPAT_CATEGORIES, seconds: NPAT_SECONDS, pickLetter, score: scoreNpat },
 };

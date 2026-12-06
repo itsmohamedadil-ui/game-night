@@ -32,8 +32,7 @@ body {
   font: 400 1.0625rem/1.5 var(--body);
   color: var(--ivory);
   background:
-    radial-gradient(120% 60% at 50% -10%, var(--lacquer-3) 0%, transparent 60%),
-    radial-gradient(80% 50% at 50% 110%, #03060f 0%, transparent 70%),
+    linear-gradient(to bottom, #0c1733, var(--lacquer) 420px),
     var(--lacquer);
   background-attachment: fixed;
 }
@@ -100,25 +99,50 @@ small { font-size: .82em; color: var(--ivory-dim); }
 }
 .mast__sub { margin-top: 10px; color: var(--ivory-dim); font-size: 1.05rem; }
 
-.feature { text-align: center; display: grid; justify-items: center; gap: 10px; }
-.fan { position: relative; height: 128px; width: 100%; margin-bottom: 6px; }
-.fan .card { position: absolute; left: 50%; top: 18px; translate: -50% 0; transition: transform .6s var(--ease); }
-.fan .card:nth-child(1) { transform: translateX(-118px) translateY(18px) rotate(-18deg); }
-.fan .card:nth-child(2) { transform: translateX(-62px) translateY(4px) rotate(-9deg); }
-.fan .card:nth-child(3) { transform: translateY(-6px); z-index: 2; --size: 104px; top: 10px; }
-.fan .card:nth-child(4) { transform: translateX(62px) translateY(4px) rotate(9deg); z-index: 1; }
-.fan .card:nth-child(5) { transform: translateX(118px) translateY(18px) rotate(18deg); }
-@media (prefers-reduced-motion: no-preference) {
-  .fan .card { animation: deal .9s var(--ease) both; }
-  .fan .card:nth-child(1) { animation-delay: .05s; }
-  .fan .card:nth-child(2) { animation-delay: .12s; }
-  .fan .card:nth-child(4) { animation-delay: .19s; }
-  .fan .card:nth-child(5) { animation-delay: .26s; }
+/* ---------- game picker ---------- */
+.picker { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; min-width: 0; }
+.picker legend { padding: 0; margin-bottom: 6px; }
+.game {
+  display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 14px;
+  width: 100%; padding: 14px; text-align: left;
+  font: inherit; color: var(--ivory);
+  background: var(--lacquer);
+  border: 0; border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px rgb(76 157 255 / .22);
+  cursor: pointer;
+  transition: box-shadow .2s, background-color .2s, transform .15s var(--ease);
+  -webkit-tap-highlight-color: transparent;
 }
-@keyframes deal { from { opacity: 0; transform: translateY(40px) scale(.8); } }
+.game:hover { box-shadow: inset 0 0 0 1.5px var(--accent-dim); }
+.game:active { transform: scale(.99); }
+.game.is-on { background: #0d2049; box-shadow: inset 0 0 0 2.5px var(--accent); }
+.game__art { position: relative; height: 72px; display: grid; place-items: center; }
+.game__art .card { --size: 58px; position: absolute; }
+.game__art .card:first-child { translate: -16px 0; rotate: -10deg; }
+.game__art .card:last-child { translate: 16px 4px; rotate: 10deg; }
+.game__text { display: grid; gap: 2px; }
+.game__name { font-weight: 800; font-size: 1.2rem; line-height: 1.15; }
+.game__lede { color: var(--ivory-dim); font-size: .95rem; line-height: 1.35; }
+.game__meta { color: var(--accent-hi); font-size: .85rem; font-weight: 600; }
 
-.feature__title { font-size: 2.2rem; color: var(--ivory); }
-.feature__lede { max-width: 30ch; color: var(--ivory-dim); }
+/* ---------- letter tile (Name Place Animal Thing) ---------- */
+.letter-tile {
+  --size: 64px;
+  display: inline-grid; place-items: center; flex: none;
+  width: var(--size); aspect-ratio: 1; border-radius: 50%;
+  font: 800 calc(var(--size) * .58)/1 var(--display);
+  color: #fff;
+  background: radial-gradient(circle at 35% 28%, rgb(255 255 255 / .18), transparent 55%), var(--blue);
+  box-shadow:
+    inset 0 0 0 calc(var(--size) * .04) var(--accent-hi),
+    inset 0 0 0 calc(var(--size) * .08) var(--blue),
+    inset 0 0 0 calc(var(--size) * .09) var(--accent-dim),
+    0 calc(var(--size) * .08) calc(var(--size) * .22) rgb(0 0 0 / .5);
+  padding-top: calc(var(--size) * .06);
+}
+.letter-tile--sm { --size: 52px; }
+.letter-tile--md { --size: 72px; }
+.letter-tile--lg { --size: min(44vw, 180px); }
 
 .notice {
   padding: 14px 16px;
@@ -216,6 +240,7 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 /* ---------- lobby ---------- */
 .lobby { text-align: center; display: grid; justify-items: center; gap: 12px; padding-top: 12px; }
 .lobby__label { color: var(--ivory-dim); font-weight: 600; }
+.lobby__game { font-weight: 800; font-size: 1.3rem; color: var(--accent-hi); }
 .code { display: flex; gap: 10px; }
 .code span {
   display: grid; place-items: center;
@@ -441,3 +466,69 @@ html, body { overflow-x: clip; }
   transition: opacity .25s, translate .35s var(--ease);
 }
 .toast.show { opacity: 1; translate: -50% 0; }
+
+/* ---------- Name Place Animal Thing ---------- */
+.rules__list--plain { list-style: disc; padding-left: 1.2em; }
+.rules__list--plain li { display: list-item; }
+
+.npat { display: grid; gap: 16px; padding-top: 8px; }
+.npat > .round__no { text-align: center; }
+.npat__head { display: flex; align-items: center; gap: 14px; }
+.npat__head .round__title { font-size: clamp(1.5rem, 6.5vw, 1.9rem); text-align: left; }
+.npat .hint { text-align: left; }
+
+.letter-stage { display: grid; place-items: center; padding: 4px 0; }
+.letter-tile.is-spinning { filter: blur(.6px); }
+@media (prefers-reduced-motion: no-preference) {
+  .letter-tile.is-landed { animation: land .6s var(--ease); }
+}
+@keyframes land { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+.timer { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.timer__track { height: 12px; border-radius: 99px; background: var(--lacquer-2); overflow: hidden; box-shadow: inset 0 0 0 1px rgb(76 157 255 / .2); }
+.timer__fill { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform .25s linear, background-color .3s; }
+.timer__num { font-weight: 800; font-size: 2rem; line-height: 1; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.timer.is-urgent .timer__fill { background: var(--vermilion-hi); }
+.timer.is-urgent .timer__num { color: #ff7a70; }
+@media (prefers-reduced-motion: no-preference) {
+  .timer.is-urgent .timer__num { animation: pulse 1s ease-in-out infinite; }
+}
+@keyframes pulse { 50% { transform: scale(1.15); } }
+
+.answers { display: grid; gap: 12px; }
+.field--answer input { font-size: 1.25rem; }
+.field--answer input:disabled { opacity: .6; }
+
+.check { display: grid; gap: 6px; }
+.check__cat { font-size: 1.25rem; color: var(--accent-hi); }
+.check__list { list-style: none; margin: 0; padding: 0; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px rgb(76 157 255 / .2); }
+.check__row { display: grid; grid-template-columns: minmax(70px, 30%) 1fr auto; align-items: center; gap: 10px; min-height: 52px; padding: 6px 12px; background: var(--lacquer-2); }
+.check__row + .check__row { border-top: 1px solid rgb(76 157 255 / .12); }
+.check__who { color: var(--ivory-dim); font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.check__ans { font-weight: 600; font-size: 1.1rem; overflow-wrap: anywhere; }
+.check__row.is-out .check__ans { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--ivory-dim); }
+.check__why { font-size: .85rem; color: #ff9a92; font-weight: 600; text-align: right; }
+.veto {
+  min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px;
+  font: 600 .9rem var(--body); color: var(--ivory);
+  background: transparent; box-shadow: inset 0 0 0 1.5px rgb(255 122 112 / .45);
+  cursor: pointer; white-space: nowrap;
+}
+.veto:hover { box-shadow: inset 0 0 0 1.5px #ff7a70; }
+.veto.is-on { background: var(--vermilion); box-shadow: none; }
+
+.tally { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tally__item { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--lacquer-2); box-shadow: inset 0 0 0 1px rgb(76 157 255 / .2); }
+.tally__top { display: flex; align-items: baseline; justify-content: space-between; font-size: 1.1rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px 0 6px;
+  border-radius: 10px; font-size: .95rem; background: var(--lacquer); box-shadow: inset 0 0 0 1px rgb(76 157 255 / .25);
+}
+.chip__cat { font-weight: 800; font-size: .75rem; color: var(--ivory-dim); }
+.chip b { min-width: 26px; padding: 2px 6px; border-radius: 7px; text-align: center; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.chip--10 b { background: var(--accent); color: var(--lacquer); }
+.chip--5 b { background: #f0b44c; color: var(--lacquer); }
+.chip--0 { color: var(--ivory-dim); text-decoration: line-through; }
+.chip--0 b { background: transparent; color: var(--ivory-dim); box-shadow: inset 0 0 0 1px var(--ivory-dim); }
+.verdict.is-npat .verdict__title { color: var(--accent-hi); }

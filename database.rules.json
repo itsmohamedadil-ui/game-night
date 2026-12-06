@@ -33,6 +33,37 @@
             ".validate": "newData.isString() && newData.val() !== auth.uid"
           }
         },
+        "answers": {
+          ".read": "auth != null && root.child('rooms/' + $code + '/meta/status').val() !== 'writing'",
+          ".write": "auth != null && newData.parent().child('meta/hostUid').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $code + '/meta/status').val() === 'writing' && now <= root.child('rooms/' + $code + '/public/endsAt').val() + 3000",
+            "$cat": {
+              ".validate": "($cat === 'round' && newData.isNumber()) || (($cat === 'name' || $cat === 'place' || $cat === 'animal' || $cat === 'thing') && newData.isString() && newData.val().length <= 40)"
+            }
+          }
+        },
+        "done": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.parent().child('meta/hostUid').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $code + '/meta/status').val() === 'writing'",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "vetoes": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.parent().child('meta/hostUid').val() === auth.uid",
+          "$cat": {
+            "$target": {
+              "$voter": {
+                ".write": "auth != null && auth.uid === $voter && $voter !== $target && root.child('rooms/' + $code + '/meta/status').val() === 'scoring'",
+                ".validate": "newData.isBoolean()"
+              }
+            }
+          }
+        },
         "secret": {
           ".read": "auth != null && root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
           ".write": "auth != null && newData.parent().child('meta/hostUid').val() === auth.uid",

@@ -1,7 +1,7 @@
 # Game Night
 
 Party games played on phones. One person creates a room, everyone joins with a 4-letter code.
-First game: **Police & Thief**.
+Games: **Police & Thief** and **Name Place Animal Thing**.
 
 - Hosting: GitHub Pages (free, static files only)
 - Live rooms: Firebase Realtime Database (free "Spark" plan) with anonymous sign-in (no accounts)
@@ -13,7 +13,7 @@ First game: **Police & Thief**.
 | `index.html`, `style.css`, `app.js` | The app (screens, Firebase sync) |
 | `game.js` | Rules and points. Change role points, `CATCH_POINTS` or `STEAL_PCT` here |
 | `firebase-config.js` | Your Firebase keys go here |
-| `database.rules.json` | Security rules to paste into Firebase |
+| `database.rules.json` | Security rules. After changing them run `firebase deploy --only database` |
 | `test.mjs` | Rules check: `node test.mjs` |
 
 ## 1. Set up Firebase (about 10 minutes, one time)
@@ -49,7 +49,7 @@ python -m http.server 5500
 ```
 Then open http://localhost:5500. `localhost` is already an authorized Firebase domain. To test multiplayer alone, open 4 browser windows (use private windows so each one gets its own player).
 
-## How a game goes
+## How Police & Thief goes
 
 1. The host taps **Create a room** and shares the code or invite link.
 2. With 4 or more players online, the host taps **Deal the cards**.
@@ -57,6 +57,15 @@ Then open http://localhost:5500. `localhost` is already an authorized Firebase d
 4. Everyone sees who the Police is. The Police picks a suspect and taps **Arrest**.
 5. Scores update: correct guess means Police +500 and Thief 0. Wrong guess means Police 0, Thief +500, and the Thief steals 10% of every other player's total.
 6. The host chooses **Next round** or **End game**. When the game ends, the top score wins.
+
+## How Name Place Animal Thing goes
+
+1. Pick the game on the home screen, then **Create a room**. 2 or more players.
+2. The host taps **Start round**. A letter spins and lands (never Q, X, Y or Z, and no repeats until all letters are used).
+3. Everyone has 60 seconds to write a Name, Place, Animal and Thing starting with that letter. Nobody can see anyone else's answers yet.
+4. Finished early? Tap **I'm done**. When every online player is done, the round ends without waiting for the timer. Tap again to undo.
+5. On the check screen, tap ✗ on answers you think are wrong. If more than half of the other players cross an answer, it scores 0.
+6. The host taps **Lock scores**. A unique answer scores 10, a shared one 5, and a blank, wrong-letter or crossed one 0.
 
 ## Known limits
 
@@ -66,4 +75,4 @@ Then open http://localhost:5500. `localhost` is already an authorized Firebase d
 
 ## Adding another game
 
-Add an entry to `games` in `game.js` with its own `deal` and `resolve` functions, then add its screens in `app.js`.
+Add an entry to `games` in `game.js` with its own rules functions, then add its screens in `app.js`.

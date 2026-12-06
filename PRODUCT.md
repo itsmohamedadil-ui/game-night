@@ -22,6 +22,7 @@ A digital version of the folded-chits ritual (Police & Thief / Raja Mantri Chor 
 - First game: Police & Thief. Roles: King, Queen, Minister, Soldier(s), Police, Thief. 4+ players.
 - Police guesses the thief. Correct: police scores, thief 0. Wrong: thief scores and steals 10% of everyone else's total.
 - Room code join, host controls rounds and ends the session; winner = top of leaderboard.
+- Second game: Name Place Animal Thing. 2+ players, a random letter, 60s to fill 4 categories, "I'm done" skips the timer when everyone is done, majority veto, unique 10 / shared 5 / invalid 0.
 - More games will be added later under the same rooms/leaderboard shell.
 - Free hosting only; no player accounts.
 

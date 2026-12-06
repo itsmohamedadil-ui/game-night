@@ -1,6 +1,6 @@
 // Run: node test.mjs
 import assert from 'node:assert/strict';
-import { deal, resolve, rolesFor } from './game.js';
+import { deal, resolve, rolesFor, pickLetter, scoreNpat } from './game.js';
 
 const count = (arr, r) => arr.filter(x => x === r).length;
 
@@ -36,5 +36,28 @@ assert.deepEqual(r.points, { a: 800, b: 720, c: -20, d: 800 });
 // Points are moved, never created.
 const sum = o => Object.values(o).reduce((s, v) => s + v, 0);
 assert.equal(sum(r.totals), 1000 + 0 + 200 + 50 + 1000 + 800 + 0 + 500);
+
+// ---------- Name Place Animal Thing ----------
+for (let i = 0; i < 200; i++) assert.ok(!'QXYZ'.includes(pickLetter()));
+assert.equal(pickLetter([...'ABCDEFGHIJKLMNOPRSTUV']), 'W');
+assert.ok('ABCDEFGHIJKLMNOPRSTUVW'.includes(pickLetter([...'ABCDEFGHIJKLMNOPRSTUVW']))); // all used: starts over
+
+const ans = {
+  p1: { name: 'Bilal', place: 'Bangalore', animal: 'Bear', thing: 'Ball' },
+  p2: { name: 'bilal ', place: 'Berlin', animal: 'Cat', thing: '' },
+  p3: { name: 'Bushra', place: 'B', animal: 'buffalo!', thing: 'Bat' },
+};
+let n = scoreNpat(ans, 'B', {}, ['p1', 'p2', 'p3']);
+assert.deepEqual(n.detail.p1, { name: 5, place: 10, animal: 10, thing: 10 });   // Bilal shared with p2
+assert.deepEqual(n.detail.p2, { name: 5, place: 10, animal: 0, thing: 0 });     // wrong letter, empty
+assert.deepEqual(n.detail.p3, { name: 10, place: 0, animal: 10, thing: 10 });   // one letter is not an answer
+assert.deepEqual(n.points, { p1: 35, p2: 15, p3: 30 });
+
+// Vetoes: 2 of the other 2 players veto p3's Bat -> 0; 1 of 2 vetoes p1's Ball -> kept.
+n = scoreNpat(ans, 'B', { thing: { p3: { p1: true, p2: true }, p1: { p2: true, p1: true } } }, ['p1', 'p2', 'p3']);
+assert.equal(n.detail.p3.thing, 0);
+assert.equal(n.detail.p1.thing, 10);
+// A missing player scores 0 everywhere.
+assert.deepEqual(scoreNpat({}, 'B', {}, ['x']).points, { x: 0 });
 
 console.log('all game checks passed');
